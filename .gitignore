@@ -1,0 +1,15 @@
+# Compiled Java classes (created by javac)
+*.class
+
+# Genome data and downloads (too large for git; re-download instead)
+*.fa
+*.fasta
+*.fna
+*.fastq
+*.fq
+*.gz
+*.zip
+ncbi_dataset/
+
+# macOS
+.DS_Store
