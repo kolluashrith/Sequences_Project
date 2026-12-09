@@ -5,8 +5,7 @@ For each input genome (by default every genomes/bacteria/*.fna):
      leading and trailing N's are removed, and N's inside the sequence are
      replaced with A. Lowercase bases are converted to uppercase.
   2. Reads of fixed length (300 bp) are drawn at random start positions,
-     chosen uniformly along the record. This is the Lander-Waterman model of
-     shotgun sequencing: the number of reads covering each base then follows a
+     chosen uniformly along the record. The number of reads covering each base then follows a
      Poisson distribution, with mean equal to the coverage (10x).
      A record of length L gets round(coverage * L / length) reads.
   3. Every read is taken from the forward strand, exactly as it appears in the
@@ -141,4 +140,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    

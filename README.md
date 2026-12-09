@@ -28,6 +28,9 @@ results/
     bpe/                    BPE merges and density tables (small, committed)
 docs/                       proposal, midterm presentation
 genomes/                    genome files (not committed; created by the scripts)
+reads/
+    exact/                  Exact-read simulated FASTQ files to evaluate performance accuracy
+    mutated/                Mutated-read simulated FASTQ files to evaluate robustness
 build/                      compiled .class files (not committed)
 ```
 
@@ -168,12 +171,20 @@ See [`bpe/BPE.md`](bpe/BPE.md) for the individual commands and the results.
 
 To be added.
 
+### Test Harness
+
+Generate fastq files locally by running the shell file:
+
+```bash
+scripts/write_fastqs.sh
+```
+
 ## What is not committed
 
 `.gitignore` excludes:
 
 - **`build/` and `*.class`:** compiled code, recreated by `javac`.
-- **`genomes/` and genome files** (`*.fa`, `*.fna`, `*.fastq`, `*.gz`, `*.zip`): too
+- **`genomes/`, `reads/` and genome files** (`*.fa`, `*.fna`, `*.fastq`, `*.gz`, `*.zip`): too
   large for git; recreate with the download scripts.
 - **Token files** (`*_tokens.tsv`, `results/**/tokens/`): the full tokenization of a
   genome is tens of MB; recreate with `bpe.BPETokenizer encode`.

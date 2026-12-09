@@ -3,7 +3,7 @@
 # 300 bp, forward strand, 10x Poisson coverage, one FASTQ file per genome.
 #
 # Usage, from the repo root (download the genomes first):
-#   scripts/write_fastqs.sh
+#   scripts/write_exact_fastqs.sh
 #
 # Optional settings, as environment variables:
 #   LENGTH=300      read length in bp
