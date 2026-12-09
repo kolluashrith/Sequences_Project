@@ -179,6 +179,8 @@ Generate fastq files locally by running the shell file:
 scripts/write_fastqs.sh
 ```
 
+For each fastq file, the actual base pairs of match start and end are in the read name (starting with @, first line of each segment). Bases are 1-indexed.
+
 ## What is not committed
 
 `.gitignore` excludes:
