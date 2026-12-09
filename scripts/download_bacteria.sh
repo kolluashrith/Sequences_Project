@@ -1,41 +1,32 @@
 #!/usr/bin/env bash
-# Downloads the 10 bacterial reference genomes from NCBI RefSeq into
-# data/bacteria/<species>.fna (about 45 Mb in total).
+# Downloads the 10 bacterial genomes from NCBI into genomes/bacteria/<name>.fna.
+# Genomes with several replicons (extra chromosomes or plasmids) are saved as one
+# file with one FASTA record per replicon. About 42 Mb in total.
 #
 # Usage, from the repo root:
 #   scripts/download_bacteria.sh
-#
-# The genomes span GC content from 29% to 72%. Three files (c_difficile,
-# s_enterica, s_coelicolor) also contain plasmids as extra FASTA records.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# accession          name             GC
+# name          NCBI accession(s), comma-separated
 GENOMES="
-GCF_000009205.2 c_difficile
-GCF_000013425.1 s_aureus
-GCF_000008525.1 h_pylori
-GCF_000006885.1 s_pneumoniae
-GCF_000009045.1 b_subtilis
-GCF_000005845.2 e_coli
-GCF_000006945.2 s_enterica
-GCF_000195955.2 m_tuberculosis
-GCF_000006765.1 p_aeruginosa
-GCF_000203835.1 s_coelicolor
+mycoplasma      NC_000908.2
+clostridium     NC_009089.1
+ecoli           NC_000913.3
+salmonella      NC_003197.2,NC_003277.2
+bacillus        NC_000964.3
+pseudomonas     NC_002516.2
+streptomyces    NC_003888.3
+helicobacter    NC_000915.1
+deinococcus     NC_001263.1,NC_001264.1,NC_000958.1,NC_000959.1
+vibrio          NC_002505.1,NC_002506.1
 "
 
-accessions=$(echo "$GENOMES" | awk 'NF { print $1 }' | paste -sd, -)
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-
-echo "Downloading 10 genomes from NCBI..."
-curl -fsSL -o "$tmp/bacteria.zip" \
-    "https://api.ncbi.nlm.nih.gov/datasets/v2/genome/accession/$accessions/download?include_annotation_type=GENOME_FASTA"
-unzip -q "$tmp/bacteria.zip" -d "$tmp"
-
-mkdir -p data/bacteria
-echo "$GENOMES" | while read -r acc name; do
-    [ -z "$acc" ] && continue
-    cat "$tmp"/ncbi_dataset/data/"$acc"/*.fna > "data/bacteria/$name.fna"
-    echo "  data/bacteria/$name.fna  ($acc)"
+mkdir -p genomes/bacteria
+echo "$GENOMES" | while read -r name ids; do
+    [ -z "$name" ] && continue
+    curl -fsS --retry 5 -o "genomes/bacteria/$name.fna" \
+        "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=$ids&rettype=fasta&retmode=text"
+    echo "  genomes/bacteria/$name.fna  ($ids)"
+    sleep 0.5   # NCBI allows at most 3 requests per second without an API key
 done
