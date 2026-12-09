@@ -28,7 +28,7 @@ echo "== Running tests"
 $RUN bpe.BPETest
 
 shopt -s nullglob
-genomes=(data/bacteria/*.fna data/human/*.fa)
+genomes=(genomes/bacteria/*.fna genomes/human/*.fa)
 if [ ${#genomes[@]} -eq 0 ]; then
     echo "No genomes found. Run scripts/download_bacteria.sh first." >&2
     exit 1
@@ -36,10 +36,10 @@ fi
 
 # All bacteria in one file; awk adds a newline at the end of each file so
 # records never run together. The tokenizer separates records with N.
-bacteria=(data/bacteria/*.fna)
+bacteria=(genomes/bacteria/*.fna)
 if [ ${#bacteria[@]} -gt 0 ]; then
-    awk 1 "${bacteria[@]}" > data/all_bacteria.fna
-    genomes+=(data/all_bacteria.fna)
+    awk 1 "${bacteria[@]}" > genomes/all_bacteria.fna
+    genomes+=(genomes/all_bacteria.fna)
 fi
 
 mkdir -p results/bpe/merges

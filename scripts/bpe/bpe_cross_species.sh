@@ -27,7 +27,7 @@ javac -d build bpe/*.java
 
 shopt -s nullglob
 merges_files=(results/bpe/merges/*_"$VOCAB".tsv)
-test_genomes=(data/bacteria/*.fna data/human/*.fa)
+test_genomes=(genomes/bacteria/*.fna genomes/human/*.fa)
 if [ ${#merges_files[@]} -eq 0 ] || [ ${#test_genomes[@]} -eq 0 ]; then
     echo "No merges or genomes found. Run scripts/bpe/bpe_train.sh first." >&2
     exit 1
