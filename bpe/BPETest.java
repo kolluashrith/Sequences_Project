@@ -9,7 +9,7 @@ import java.util.Random;
 /**
  * Checks for BPETokenizer. No test framework needed:
  *
- *   javac BPETokenizer.java BPETest.java && java BPETest
+ *   javac -d build bpe/*.java && java -cp build bpe.BPETest   (from the repo root)
  *
  * The main check compares the fast tokenizer with a slow, obviously-correct version
  * (recount every pair from scratch before each merge, then rescan the whole sequence)
@@ -258,6 +258,28 @@ public class BPETest {
         }
     }
 
+    /** The one-pass sweep matches encoding separately at each vocabulary size. */
+    private static void testSweep() {
+        Random rng = new Random(11);
+        for (int trial = 0; trial < 100; trial++) {
+            BPETokenizer tok = BPETokenizer.train(randomDna(rng, 400), 4 + rng.nextInt(60));
+            String seq = randomDna(rng, 1 + rng.nextInt(400));
+            int[] sizes = {4, 5, 8, 16, 32, 64, 80};
+            long[][] stats = tok.sweep(seq, sizes);
+            for (int i = 0; i < sizes.length; i++) {
+                if (sizes[i] > tok.vocabSize()) {
+                    check(stats[i] == null, "sweep trial " + trial + ": size beyond vocabulary should be null");
+                    continue;
+                }
+                List<BPETokenizer.Token> tokens = tok.truncated(sizes[i]).encode(seq);
+                int maxLen = 0;
+                for (BPETokenizer.Token t : tokens) maxLen = Math.max(maxLen, t.length);
+                check(stats[i] != null && stats[i][0] == tokens.size() && stats[i][1] == maxLen,
+                        "sweep trial " + trial + ": size " + sizes[i] + " differs from encode");
+            }
+        }
+    }
+
     /** Saving and loading the merges gives the same tokenizer. */
     private static void testSaveLoad() throws IOException {
         Random rng = new Random(3);
@@ -278,6 +300,7 @@ public class BPETest {
         testAgainstBruteForce();
         testReconstruction();
         testTruncation();
+        testSweep();
         testSaveLoad();
         System.out.println(failures == 0
                 ? "All " + checks + " checks passed."

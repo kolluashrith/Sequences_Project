@@ -191,15 +191,58 @@ public class BPETokenizer {
     }
 
     /**
+     * Token count and longest token length for several vocabulary sizes, in one pass.
+     * The tokenization for vocabulary size v is the state after the first v - 4 merges,
+     * so applying the merges once and recording the state at each size gives the same
+     * result as {@code truncated(v).encode(sequence)} for every v, much faster.
+     *
+     * @param sizes vocabulary sizes, in increasing order
+     * @return one {tokenCount, maxTokenLength} per size, or null for a size larger
+     *         than this tokenizer's vocabulary
+     */
+    public long[][] sweep(String sequence, int[] sizes) {
+        SymbolList s = new SymbolList(sequence);
+        PairIndex index = new PairIndex(false);
+        index.indexAll(s);
+        long tokens = 0;
+        int maxLen = 0;
+        for (int id : s.sym) {
+            if (id >= 0) {
+                tokens++;
+                maxLen = 1;
+            }
+        }
+        long[][] out = new long[sizes.length][];
+        int next = 0;
+        for (int r = 0; next < sizes.length; r++) {
+            // here the first r merges have been applied: vocabulary size NUM_BASES + r
+            while (next < sizes.length && sizes[next] <= NUM_BASES + r) {
+                out[next++] = new long[] {tokens, maxLen};
+            }
+            if (r == merges.size()) {
+                break;
+            }
+            int[] m = merges.get(r);
+            int merged = applyMerge(s, m[0], m[1], NUM_BASES + r, index);
+            if (merged > 0) {
+                tokens -= merged;
+                maxLen = Math.max(maxLen, vocab.get(NUM_BASES + r).length());
+            }
+        }
+        return out;
+    }
+
+    /**
      * Merges every current occurrence of (left, right), scanning left to right, so that
      * overlapping occurrences (e.g. AAA for A+A) are merged the same way a plain
      * left-to-right scan would merge them.
      */
-    private static void applyMerge(SymbolList s, int left, int right, int newId, PairIndex index) {
+    private static int applyMerge(SymbolList s, int left, int right, int newId, PairIndex index) {
         IntList positions = index.occurrences.remove(key(left, right));
         if (positions == null) {
-            return;
+            return 0;
         }
+        int merged = 0;
         positions.sort();
         int[] sym = s.sym;
         int[] prev = s.prev;
@@ -237,7 +280,9 @@ public class BPETokenizer {
             if (n != -1) {
                 index.add(key(newId, sym[n]), i);
             }
+            merged++;
         }
+        return merged;
     }
 
     // ------------------------------------------------------------------
@@ -437,9 +482,9 @@ public class BPETokenizer {
 
     private static void usage() {
         System.err.println("Usage:");
-        System.err.println("  java BPETokenizer train  <train.fasta> <vocabSize> <merges.tsv> [maxTrainBases]");
-        System.err.println("  java BPETokenizer encode <merges.tsv> <input.fasta> [vocabSize]");
-        System.err.println("  java BPETokenizer sweep  <merges.tsv> <input.fasta> <v1,v2,...>");
+        System.err.println("  java -cp build bpe.BPETokenizer train  <train.fasta> <vocabSize> <merges.tsv> [maxTrainBases]");
+        System.err.println("  java -cp build bpe.BPETokenizer encode <merges.tsv> <input.fasta> [vocabSize]");
+        System.err.println("  java -cp build bpe.BPETokenizer sweep  <merges.tsv> <input.fasta> <v1,v2,...>");
         System.exit(1);
     }
 
@@ -495,20 +540,21 @@ public class BPETokenizer {
                     sizes.add(Integer.parseInt(v.trim()));
                 }
                 Collections.sort(sizes);
+                int[] sizeArr = new int[sizes.size()];
+                for (int i = 0; i < sizeArr.length; i++) {
+                    sizeArr[i] = sizes.get(i);
+                }
+                long[][] stats = full.sweep(seq, sizeArr);
                 System.out.println("vocab_size\ttokens\tbases\tdensity\tmean_token_len\tmax_token_len");
-                for (int v : sizes) {
-                    if (v > full.vocabSize()) {
-                        System.err.println("Skipping vocab size " + v + ": merges file only has "
+                for (int i = 0; i < sizeArr.length; i++) {
+                    if (stats[i] == null) {
+                        System.err.println("Skipping vocab size " + sizeArr[i] + ": merges file only has "
                                 + full.vocabSize());
                         continue;
                     }
-                    List<Token> tokens = full.truncated(v).encode(seq);
-                    int maxLen = 0;
-                    for (Token t : tokens) {
-                        maxLen = Math.max(maxLen, t.length);
-                    }
-                    System.out.printf("%d\t%d\t%d\t%.6f\t%.3f\t%d%n", v, tokens.size(), bases,
-                            (double) tokens.size() / bases, (double) bases / tokens.size(), maxLen);
+                    long tokens = stats[i][0];
+                    System.out.printf("%d\t%d\t%d\t%.6f\t%.3f\t%d%n", sizeArr[i], tokens, bases,
+                            (double) tokens / bases, (double) bases / tokens, stats[i][1]);
                 }
                 break;
             }
