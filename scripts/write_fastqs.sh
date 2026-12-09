@@ -1,0 +1,46 @@
+# Simulates error-free reads from every genome with scripts/simulate_reads.py:
+# 300 bp, forward strand, 10x Poisson coverage, one FASTQ file per genome.
+#
+# Usage, from the repo root (download the genomes first):
+#   scripts/generate_reads.sh
+#
+# Optional settings, as environment variables:
+#   LENGTH=300      read length in bp
+#   COVERAGE=10     mean coverage
+#   SEED=2026       random seed (the same seed gives the same reads)
+#   PYTHON=python3
+#
+# Output:
+#   reads/bacteria/<name>.fastq   one file per genomes/bacteria/<name>.fna
+#   reads/human/chr21.fastq       from genomes/human/chr21.fa
+#
+# The bacteria give about 1.4 million reads (~850 MB); chr21 gives about
+# 1.5 million reads (~950 MB).
+
+set -euo pipefail #More strict error checking to make sure any issues with the script immediately throw error and are easily caught
+cd "$(dirname "$0")/.." #Go to parent directory
+
+LENGTH="${LENGTH:-300}"
+COVERAGE="${COVERAGE:-10}"
+SEED="${SEED:-2026}"
+PYTHON="${PYTHON:-python3}"
+SIM=("$PYTHON" scripts/simulate_reads.py --length "$LENGTH" --coverage "$COVERAGE" --seed "$SEED")
+
+shopt -s nullglob
+bacteria=(genomes/bacteria/*.fna)
+human=(genomes/human/*.fa)
+if [ ${#bacteria[@]} -eq 0 ] && [ ${#human[@]} -eq 0 ]; then
+    echo "No genomes found. Run scripts/download_bacteria.sh first." >&2
+    exit 1
+fi
+
+if [ ${#bacteria[@]} -gt 0 ]; then
+    echo "== Bacteria"
+    "${SIM[@]}" --out-dir reads/bacteria "${bacteria[@]}"
+fi
+if [ ${#human[@]} -gt 0 ]; then
+    echo "== Human"
+    "${SIM[@]}" --out-dir reads/human "${human[@]}"
+fi
+
+echo "== Done. Reads in reads/bacteria/ and reads/human/"
