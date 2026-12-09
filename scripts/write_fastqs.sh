@@ -1,8 +1,9 @@
+#!/usr/bin/env bash
 # Simulates error-free reads from every genome with scripts/simulate_reads.py:
 # 300 bp, forward strand, 10x Poisson coverage, one FASTQ file per genome.
 #
 # Usage, from the repo root (download the genomes first):
-#   scripts/generate_reads.sh
+#   scripts/write_fastqs.sh
 #
 # Optional settings, as environment variables:
 #   LENGTH=300      read length in bp
@@ -20,13 +21,17 @@
 set -euo pipefail #More strict error checking to make sure any issues with the script immediately throw error and are easily caught
 cd "$(dirname "$0")/.." #Go to parent directory
 
+#Set parameters
 LENGTH="${LENGTH:-300}"
 COVERAGE="${COVERAGE:-10}"
 SEED="${SEED:-2026}"
 PYTHON="${PYTHON:-python3}"
-SIM=("$PYTHON" scripts/simulate_reads.py --length "$LENGTH" --coverage "$COVERAGE" --seed "$SEED")
+SIM=("$PYTHON" test_harness/fastq_sim.py --length "$LENGTH" --coverage "$COVERAGE" --seed "$SEED")
 
+#Prevent strings with wildcards from turning into literals if no matches are found
 shopt -s nullglob
+
+#Create batch of files to run on and generate the fastq reads for
 bacteria=(genomes/bacteria/*.fna)
 human=(genomes/human/*.fa)
 if [ ${#bacteria[@]} -eq 0 ] && [ ${#human[@]} -eq 0 ]; then
@@ -36,11 +41,11 @@ fi
 
 if [ ${#bacteria[@]} -gt 0 ]; then
     echo "== Bacteria"
-    "${SIM[@]}" --out-dir reads/bacteria "${bacteria[@]}"
+    "${SIM[@]}" --out-dir reads/exact/bacteria "${bacteria[@]}"
 fi
 if [ ${#human[@]} -gt 0 ]; then
     echo "== Human"
-    "${SIM[@]}" --out-dir reads/human "${human[@]}"
+    "${SIM[@]}" --out-dir reads/exact/human "${human[@]}"
 fi
 
-echo "== Done. Reads in reads/bacteria/ and reads/human/"
+echo "== Done. Reads in reads/exact/bacteria/ and reads/exact/human/"
