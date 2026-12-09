@@ -1,7 +1,9 @@
-# Compiled Java classes (created by javac)
+# Compiled Java classes (javac -d build ...)
+build/
 *.class
 
-# Genome data and downloads (too large for git; re-download instead)
+# Genome data and downloads (too large for git; re-download with scripts/)
+genomes
 *.fa
 *.fasta
 *.fna
@@ -10,7 +12,10 @@
 *.gz
 *.zip
 ncbi_dataset/
-genomes
+
+# Large tokenizer outputs (regenerate with bpe.BPETokenizer encode)
+results/**/tokens/
+*_tokens.tsv
 
 # macOS
 .DS_Store

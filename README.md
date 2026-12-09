@@ -1,84 +1,179 @@
-This is the repository for the `Computational Genomics: Sequences` final project. 
+# Comparing DNA Sampling Schemes
 
-Ashrith Kollu
+Final project for **Computational Genomics: Sequences**.
 
-Julia Tuinman
+Ashrith Kollu · Julia Tuinman · Mischa Kumar
 
-Mischa Kumar
+We compare three ways of sampling a DNA sequence: **minimizers**, **closed syncmers** and
+a **byte-pair-encoding (BPE) tokenizer**. We measure density, spacing and robustness to
+mutations, and test whether those metrics predict how well each scheme seeds read mapping.
 
-## To download E. coli genome:
+## Repository layout
+
 ```
-curl -o ecoli.fa "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000913.3&rettype=fasta&retmode=text"
+README.md
+.gitignore
+MinimizerSampler.java       (w, k)-minimizers, lexicographic order
+bpe/                        BPE tokenizer (package bpe)
+    BPETokenizer.java       training, encoding, command line
+    BPETest.java            checks against a brute-force version
+    BPE.md                  BPE documentation and results
+scripts/
+    download_bacteria.sh    10 bacterial genomes   -> genomes/bacteria/
+    download_human.sh       human chr21            -> genomes/human/
+    bpe/
+        bpe_train.sh            compile, test, train BPE on every genome
+        bpe_cross_species.sh    tokenize every genome with every tokenizer
+results/
+    bpe/                    BPE merges and density tables (small, committed)
+docs/                       proposal, midterm presentation
+genomes/                    genome files (not committed; created by the scripts)
+build/                      compiled .class files (not committed)
 ```
 
-## .gitignore
-* Ignored any genome files (as they are too large to be pushed into the repo)
-* Ignored any .class files since those are just created from compiling
+## Requirements
 
-## Human genome
-The human genome reference GRCh38 was downloaded from UCSC using `wget -c -t 10 https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz`. Accession GCA_000001405.15. 
+- Java 11 or newer (`java -version`)
+- `curl` (preinstalled on macOS)
 
-## Bacterial genomes
-10 bacterial genomes were downloaded from NCBI. They are described below.
+## Genomes
 
-| Species / strain | NCBI accession number(s) | Genome size (Mb) | GC content (%) | Sequence complexity | Repetitiveness | Genome architecture |
-|---|---|---:|---:|---|---|---|
-| *Mycoplasma genitalium* G37 | NC_000908.2 | 0.58 | 32 | Moderate | Low–moderate | 1 circular chromosome |
-| *Clostridioides difficile* 630 | NC_009089.1 | 4.29 | 29 | Moderate | Moderate | 1 circular chromosome |
-| *Escherichia coli* K-12 MG1655 | NC_000913.3 | 4.64 | 51 | High | Moderate–high | 1 circular chromosome |
-| *Salmonella enterica* LT2 | NC_003197.2, NC_003277.2 | 4.95 | 52 | High | Moderate–high | 1 circular chromosome + plasmid |
-| *Bacillus subtilis* 168 | NC_000964.3 | 4.22 | 44 | High | Moderate | 1 circular chromosome |
-| *Pseudomonas aeruginosa* PAO1 | NC_002516.2 | 6.26 | 67 | High | Moderate–high | 1 circular chromosome |
-| *Streptomyces coelicolor* A3(2) | NC_003888.3 | 8.67 | 72 | High | High | 1 linear chromosome |
-| *Helicobacter pylori* 26695 | NC_000915.1 | 1.67 | 39 | Moderate–high | Moderate | 1 circular chromosome |
-| *Deinococcus radiodurans* R1 | NC_001263.1, NC_001264.1, NC_001265.1 | 3.28 | 67 | High | Moderate | Multiple replicons |
-| *Vibrio cholerae* N16961 | NC_002505.1, NC_002506.1 | 4.03 | 48 | High | Moderate | 2 circular chromosomes |
+Run all commands from the repo root. To download everything:
 
-### Download:
-#### 1. Escherichia coli K-12 MG1655
-`wget -c -t 10 -O ecoli.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000913.3&rettype=fasta&retmode=text"`
-
-#### 2. Bacillus subtilis 168
-`wget -c -t 10 -O bacillus.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000964.3&rettype=fasta&retmode=text"`
-
-#### 3. Mycoplasma genitalium G37
-`wget -c -t 10 -O mycoplasma.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000908.2&rettype=fasta&retmode=text"`
-
-#### 4. Pseudomonas aeruginosa PAO1
-`wget -c -t 10 -O pseudomonas.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_002516.2&rettype=fasta&retmode=text"`
-
-#### 5. Streptomyces coelicolor A3(2)
-`wget -c -t 10 -O streptomyces.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_003888.3&rettype=fasta&retmode=text"`
-
-#### 6. Clostridioides difficile 630
-`wget -c -t 10 -O clostridium.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_009089.1&rettype=fasta&retmode=text"`
-
-#### 7. Salmonella enterica LT2
-`wget -c -t 10 -O salmonella.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_003197.2&rettype=fasta&retmode=text"`
-
-`wget -c -t 10 -O salmonella_plasmid.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_003277.2&rettype=fasta&retmode=text"`
-
-#### 8. Helicobacter pylori 26695
-`wget -c -t 10 -O helicobacter.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000915.1&rettype=fasta&retmode=text"`
-
-#### 9. Deinococcus radiodurans R1
-`wget -c -t 10 -O deinococcus.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_001263.1&rettype=fasta&retmode=text"`
-
-`wget -c -t 10 -O deinococcus_2.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_001264.1&rettype=fasta&retmode=text"`
-
-`wget -c -t 10 -O deinococcus_3.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_001265.1&rettype=fasta&retmode=text"`
-
-
-#### 10. Vibrio cholerae N16961
-`wget -c -t 10 -O vibrio.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_002505.1&rettype=fasta&retmode=text"`
-
-`wget -c -t 10 -O vibrio_2.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_002506.1&rettype=fasta&retmode=text"`
-
-### Concatenation of separated fasta files per species
+```bash
+scripts/download_bacteria.sh
 ```
-cat deinococcus.fna deinococcus_2.fna deinococcus_3.fna > deinococcus_complete.fna
 
-cat vibrio.fna vibrio_2.fna > vibrio_complete.fna
-
-cat salmonella.fna salmonella_plasmid.fna > salmonella_complete.fna`
+```bash
+scripts/download_human.sh
 ```
+
+### Bacterial genomes
+
+10 bacterial genomes from NCBI, saved as `genomes/bacteria/<name>.fna`. Genomes with
+several replicons are saved as one file, with one FASTA record per replicon.
+
+| Name | Species / strain | NCBI accession number(s) | Genome size (Mb) | GC content (%) | Sequence complexity | Repetitiveness | Genome architecture |
+|---|---|---|---:|---:|---|---|---|
+| `mycoplasma` | *Mycoplasma genitalium* G37 | NC_000908.2 | 0.58 | 32 | Moderate | Low–moderate | 1 circular chromosome |
+| `clostridium` | *Clostridioides difficile* 630 | NC_009089.1 | 4.29 | 29 | Moderate | Moderate | 1 circular chromosome |
+| `ecoli` | *Escherichia coli* K-12 MG1655 | NC_000913.3 | 4.64 | 51 | High | Moderate–high | 1 circular chromosome |
+| `salmonella` | *Salmonella enterica* LT2 | NC_003197.2, NC_003277.2 | 4.95 | 52 | High | Moderate–high | 1 circular chromosome + plasmid |
+| `bacillus` | *Bacillus subtilis* 168 | NC_000964.3 | 4.22 | 44 | High | Moderate | 1 circular chromosome |
+| `pseudomonas` | *Pseudomonas aeruginosa* PAO1 | NC_002516.2 | 6.26 | 67 | High | Moderate–high | 1 circular chromosome |
+| `streptomyces` | *Streptomyces coelicolor* A3(2) | NC_003888.3 | 8.67 | 72 | High | High | 1 linear chromosome |
+| `helicobacter` | *Helicobacter pylori* 26695 | NC_000915.1 | 1.67 | 39 | Moderate–high | Moderate | 1 circular chromosome |
+| `deinococcus` | *Deinococcus radiodurans* R1 | NC_001263.1, NC_001264.1, NC_000958.1, NC_000959.1 | 3.28 | 67 | High | Moderate | 2 chromosomes + 2 plasmids |
+| `vibrio` | *Vibrio cholerae* N16961 | NC_002505.1, NC_002506.1 | 4.03 | 48 | High | Moderate | 2 circular chromosomes |
+
+<details>
+<summary>Downloading the bacterial genomes one at a time instead</summary>
+
+Each command fetches every replicon of a species in one file (NCBI accepts several
+accessions separated by commas).
+
+```bash
+wget -c -t 10 -O ecoli.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000913.3&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O bacillus.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000964.3&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O mycoplasma.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000908.2&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O pseudomonas.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_002516.2&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O streptomyces.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_003888.3&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O clostridium.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_009089.1&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O salmonella.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_003197.2,NC_003277.2&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O helicobacter.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000915.1&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O deinococcus.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_001263.1,NC_001264.1,NC_000958.1,NC_000959.1&rettype=fasta&retmode=text"
+```
+
+```bash
+wget -c -t 10 -O vibrio.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_002505.1,NC_002506.1&rettype=fasta&retmode=text"
+```
+
+</details>
+
+### Human genome
+
+The human reference is GRCh38 / hg38 (accession GCA_000001405.15) from UCSC. The full
+genome can be downloaded with:
+
+```bash
+wget -c -t 10 https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz
+```
+
+The experiments use a single chromosome, chr21 (46 Mb, of which 40 Mb are not N): the
+whole 3.1 Gb genome is too large for the Java code to hold in memory.
+`scripts/download_human.sh` downloads chr21 on its own. If you already have the full
+`hg38.fa.gz`, it can extract chr21 from that file instead:
+
+```bash
+HG38=path/to/hg38.fa.gz scripts/download_human.sh
+```
+
+## Running the schemes
+
+Compiled classes go in `build/` so they stay out of the source folders.
+
+### Minimizers
+
+```bash
+javac -d build MinimizerSampler.java
+```
+
+```bash
+java -cp build MinimizerSampler genomes/bacteria/ecoli.fna 15 10
+```
+
+Arguments: FASTA file, k, w. Prints `position  k-mer` for each selected k-mer.
+
+### BPE
+
+Train and evaluate on every genome (about 7 minutes):
+
+```bash
+scripts/bpe/bpe_train.sh
+```
+
+Cross-species test (about 7 minutes):
+
+```bash
+scripts/bpe/bpe_cross_species.sh
+```
+
+See [`bpe/BPE.md`](bpe/BPE.md) for the individual commands and the results.
+
+### Closed syncmers
+
+To be added.
+
+## What is not committed
+
+`.gitignore` excludes:
+
+- **`build/` and `*.class`:** compiled code, recreated by `javac`.
+- **`genomes/` and genome files** (`*.fa`, `*.fna`, `*.fastq`, `*.gz`, `*.zip`): too
+  large for git; recreate with the download scripts.
+- **Token files** (`*_tokens.tsv`, `results/**/tokens/`): the full tokenization of a
+  genome is tens of MB; recreate with `bpe.BPETokenizer encode`.
