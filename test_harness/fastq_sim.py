@@ -214,7 +214,8 @@ def collect_inputs(paths):
     for p in map(Path, paths):
         if p.is_dir():
             files.extend(sorted(f for f in p.iterdir()
-                                if f.suffix.lower() in FASTA_SUFFIXES))
+                                if f.suffix.lower() in FASTA_SUFFIXES
+                                and not f.name.startswith(".")))
         elif p.is_file():
             files.append(p)
         else:
