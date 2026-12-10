@@ -13,6 +13,7 @@ genomes
 *.zip
 ncbi_dataset/
 reads
+mutated
 
 # Large tokenizer outputs (regenerate with bpe.BPETokenizer encode)
 results/**/tokens/
