@@ -37,9 +37,9 @@ ref_start + 299. A read made only of inserted bases (only possible if
 insertions are longer than the read) is written as <record_id>:*-*.
 
 Usage, from the repo root (download the genomes first):
-  python3 scripts/simulate_reads.py
-  python3 scripts/simulate_reads.py genomes/bacteria/ecoli.fna --coverage 20 --seed 7
-  python3 scripts/simulate_reads.py genomes/bacteria genomes/human --out-dir reads
+  python3 scripts/fastq_sim.py
+  python3 scripts/fastq_sim.py genomes/bacteria/ecoli.fna --coverage 20 --seed 7
+  python3 scripts/fastq_sim.py genomes/bacteria genomes/human --out-dir reads
 
 Output (default): reads/<genome>.fastq
 """

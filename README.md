@@ -43,6 +43,9 @@ genomes/                    genome files (not committed; created by the scripts)
 reads/
     exact/                  Exact-read simulated FASTQ files to evaluate performance accuracy
     mutated/                Mutated-read simulated FASTQ files to evaluate robustness
+test_harness/
+    fastq_sim.py            Generate a fastq file with randomly sampled reads from a specified reference file
+    mutate_genome.py        Synthetically spike in mutations at various mutation burdens and save the mutated file
 ```
 
 ## Requirements
@@ -148,6 +151,10 @@ chromosome.
 HG38=path/to/hg38.fa.gz scripts/download_human.sh
 ```
 
+### Mutated genomes
+
+The synthetically-generated mutated genomes are generated at the same time as the fastqs for it; these stages are combined in the shell file at `scripts/write_mutated_reads.sh`.
+
 ## Running the schemes
 
 ### Minimizers
@@ -220,7 +227,7 @@ a worked example, and the results.
 Generate fastq files locally by running the shell file:
 
 ```bash
-scripts/write_fastqs.sh
+scripts/write_exact_fastqs.sh
 ```
 
 For each fastq file, the actual base pairs of match start and end are in the read name (starting with @, first line of each segment). Bases are 1-indexed.

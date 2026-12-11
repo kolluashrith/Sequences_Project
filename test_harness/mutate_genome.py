@@ -43,9 +43,10 @@ Output, per genome, in --out-dir:
                  coordinates in the read names.
 
 Usage, from the repo root:
-  python3 scripts/mutate_genome.py genomes/bacteria/ecoli.fna --burden 0.01
-  python3 scripts/mutate_genome.py genomes/bacteria --burden 0.05 --out-dir mutated/0.05
+  python3 test_harness/mutate_genome.py genomes/bacteria/ecoli.fna --burden 0.01
+  python3 test_harness/mutate_genome.py genomes/bacteria --burden 0.05 --out-dir mutated/0.05
 """
+
 import argparse
 import math
 import os

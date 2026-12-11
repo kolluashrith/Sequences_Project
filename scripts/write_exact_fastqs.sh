@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Simulates error-free reads from every genome with scripts/simulate_reads.py:
-# 300 bp, forward strand, 10x Poisson coverage, one FASTQ file per genome.
+# Simulates error-free reads from every genome with scripts/fastq_sim.py:
+# 300 bp, forward strand, 10x Poisson per-base coverage with fixed read count, 
+# uniform start distribution, one FASTQ file per genome.
 #
 # Usage, from the repo root (download the genomes first):
 #   scripts/write_exact_fastqs.sh
@@ -12,8 +13,8 @@
 #   PYTHON=python3
 #
 # Output:
-#   reads/bacteria/<name>.fastq   one file per genomes/bacteria/<name>.fna
-#   reads/human/chr21.fastq       from genomes/human/chr21.fa
+#   reads/exact/bacteria/<name>.fastq   one file per genomes/bacteria/<name>.fna
+#   reads/exact/human/chr21.fastq       from genomes/human/chr21.fa
 #
 # The bacteria give about 1.4 million reads (~850 MB); chr21 gives about
 # 1.5 million reads (~950 MB).
