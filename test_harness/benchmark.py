@@ -631,16 +631,12 @@ def benchmark_genome(genome, args):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Benchmark minimizer, closed syncmer, frequency minimizer and BPE "
-                    "sampling on genomes and their simulated reads.")
+        description="Benchmark minimizer, closed syncmer, frequency minimizer and BPE sampling on genomes and their simulated reads.")
     parser.add_argument("genomes", nargs="+", help="FASTA files or folders of them")
     parser.add_argument("--k", type=int, default=15, help="seed length (default: 15)")
-    parser.add_argument("--max-reads", type=int, default=MAX_READS,
-                        help=f"reads used per FASTQ file, 0 for all (default: {MAX_READS})")
-    parser.add_argument("--reads-dir", type=Path, default=ROOT / "reads",
-                        help="folder with exact/ and mutated/ reads (default: reads)")
-    parser.add_argument("--out-dir", type=Path, default=ROOT / "results" / "benchmark",
-                        help="output folder (default: results/benchmark)")
+    parser.add_argument("--max-reads", type=int, default=MAX_READS, help=f"reads used per FASTQ file, 0 for all (default: {MAX_READS})")
+    parser.add_argument("--reads-dir", type=Path, default=ROOT / "reads", help="folder with exact/ and mutated/ reads (default: reads)")
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "results" / "benchmark", help="output folder (default: results/benchmark)")
     args = parser.parse_args()
     if args.k <= 0:
         parser.error("k must be positive")
