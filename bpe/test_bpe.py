@@ -131,8 +131,8 @@ def test_worked_example():
           "worked example: training sequence -> " + joined(tok.encode("AACGAACGAACT")))
     enc = tok.encode("AACGTAAC")
     check(joined(enc) == "AAC G T AAC", "worked example: new sequence -> " + joined(enc))
-    check([t.position for t in enc] == [0, 3, 4, 5], "worked example: boundaries should be 0, 3, 4, 5")
-    check(tok.select("AACGTAAC") == [0, 3, 4, 5], "worked example: select")
+    check([t.position for t in enc] == [1, 4, 5, 6], "worked example: boundaries should be 1, 4, 5, 6")
+    check(tok.select("AACGTAAC") == [1, 4, 5, 6], "worked example: select (1-based)")
 
 
 def test_overlaps():
@@ -145,10 +145,10 @@ def test_overlaps():
 def test_n_and_case():
     """N breaks tokens, positions stay in input coordinates, lowercase is accepted."""
     tok = BPETokenizer.train("ACACACAC", 6)
-    enc = tok.encode("acacNNacac")
+    enc = tok.encode("acacNNacac")   # 1-based: bases 1-4, N at 5-6, bases 7-10
     for t in enc:
-        check(not 4 <= t.position < 6, f"N handling: token starts at an N position {t.position}")
-        check(t.position >= 4 or t.position + t.length <= 4, "N handling: token spans the N run")
+        check(not 5 <= t.position <= 6, f"N handling: token starts at an N position {t.position}")
+        check(t.position >= 7 or t.position + t.length - 1 <= 4, "N handling: token spans the N run")
     check(sum(t.length for t in enc) == 8, "N handling: tokens should cover the 8 bases")
     check(tok.encode("") == [] and tok.encode("NNN") == [], "empty and all-N input give no tokens")
 
@@ -164,7 +164,7 @@ def test_against_brute_force():
         check(fast.merges == naive,
               f"random trial {trial}: merges differ (train={train_seq}, vocab={vocab})")
         for seq in (train_seq, other_seq):
-            got = [(t.position, t.id) for t in fast.encode(seq)]
+            got = [(t.position - 1, t.id) for t in fast.encode(seq)]  # naive is 0-based
             check(got == naive_encode(naive, seq),
                   f"random trial {trial}: encoding differs (seq={seq})")
 
@@ -176,7 +176,7 @@ def test_reconstruction():
         seq = random_dna(rng, 1 + rng.randrange(500))
         tok = BPETokenizer.train(random_dna(rng, 300), 4 + rng.randrange(60))
         tokens = tok.encode(seq)
-        check(all(seq[t.position:t.position + t.length] == t.seq for t in tokens),
+        check(all(seq[t.position - 1:t.position - 1 + t.length] == t.seq for t in tokens),
               f"reconstruction trial {trial}: a token does not match the sequence")
         check("".join(t.seq for t in tokens) == "".join(c for c in seq if c in "ACGT"),
               f"reconstruction trial {trial}: tokens do not spell out the input")

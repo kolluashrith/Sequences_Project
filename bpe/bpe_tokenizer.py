@@ -20,7 +20,8 @@ How it works
   smaller vocabulary too (see BPETokenizer.truncated and BPETokenizer.sweep).
 
 Conventions
-  - Positions are 0-based, in the coordinates of the sequence you pass in.
+  - Positions are 1-based (position p is sequence[p-1]), in the coordinates of the
+    sequence you pass in. This matches the other schemes and the test harness.
   - Lowercase bases are read as uppercase. Any other character (N, etc.) is a hard
     break: it belongs to no token, and no token spans it.
   - read_fasta joins the records of a multi-record FASTA (e.g. chromosome + plasmid)
@@ -43,7 +44,7 @@ Functions you can use
   BPETokenizer.load(path) / tok.save(path)  read / write a merges file
   tok.truncated(vocab_size)                 the same tokenizer with fewer merges
   tok.encode(sequence)                      tokens covering the sequence
-  tok.select(sequence)                      token start positions
+  tok.select(sequence)                      token start positions (1-based)
   tok.seeds(sequence, min_length)           tokens of at least min_length bases
   tok.sweep(sequence, sizes)                token count and longest token at several
                                             vocabulary sizes, in one pass
@@ -60,7 +61,7 @@ Command line (run from the repo root):
   python3 bpe/bpe_tokenizer.py sweep  <merges.tsv> <input.fasta> <v1,v2,...>
 
   train   writes the merges file and prints a summary to stderr.
-  encode  prints one line per token: position, length, token (tab-separated).
+  encode  prints one line per token: position (1-based), length, token (tab-separated).
   sweep   prints, per vocabulary size: tokens, bases, density (tokens / bases),
           mean token length and longest token.
 
@@ -86,7 +87,7 @@ _BASE_CODES = bytes(
 _BREAK_RUN = re.compile(rb"\xff+")
 
 Token = namedtuple("Token", "position length seq id")
-Token.__doc__ = "One token: start position (0-based), length in bases, sequence, token id."
+Token.__doc__ = "One token: start position (1-based), length in bases, sequence, token id."
 
 
 def _key(left, right):
@@ -313,14 +314,15 @@ class BPETokenizer:
 
     def encode(self, sequence):
         """Tokenizes sequence. Returns a list of Token(position, length, seq, id),
-        in order, covering every A/C/G/T base exactly once."""
+        in order, covering every A/C/G/T base exactly once. Positions are 1-based:
+        the token is sequence[position-1 : position-1+length]."""
         sym = self._apply_merges(sequence)[0].sym
         vocab = self._vocab
-        return [Token(i, len(vocab[t]), vocab[t], t) for i, t in enumerate(sym) if t >= 0]
+        return [Token(i + 1, len(vocab[t]), vocab[t], t) for i, t in enumerate(sym) if t >= 0]
 
     def select(self, sequence):
-        """Token start positions (the scheme's "selected positions")."""
-        return [i for i, t in enumerate(self._apply_merges(sequence)[0].sym) if t >= 0]
+        """Token start positions, 1-based (the scheme's "selected positions")."""
+        return [i + 1 for i, t in enumerate(self._apply_merges(sequence)[0].sym) if t >= 0]
 
     def seeds(self, sequence, min_length):
         """Tokens of at least min_length bases. Short tokens such as single bases

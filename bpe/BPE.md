@@ -26,8 +26,9 @@ Other details:
 
 - **N and other non-ACGT characters** break the sequence: no token contains or spans
   them. Separate FASTA records (e.g. plasmids) are also kept apart. Lowercase
-  (soft-masked) bases are read as normal bases. Positions are 0-based, in the
-  coordinates of the sequence passed in.
+  (soft-masked) bases are read as normal bases. Positions are **1-based** (position p
+  is base `seq[p-1]`), in the coordinates of the sequence passed in, the same as the
+  minimizer, syncmer and frequency-based minimizer code and the harness's read names.
 - **Vocabulary size** = 4 bases + number of merges. The merges for a smaller vocabulary
   are always the first merges of a larger one, so a single training run covers every
   smaller size (`truncated(v)` and `sweep` in code, or the `sweep` command).
@@ -47,8 +48,8 @@ from bpe.bpe_tokenizer import BPETokenizer, read_fasta, read_fastq
 # load a trained tokenizer (or train one: BPETokenizer.train(sequence, vocab_size))
 tok = BPETokenizer.load("results/bpe/merges/ecoli_16384.tsv").truncated(4096)
 
-tok.encode("ACGTTGCAAC")      # [Token(position=0, length=..., seq=..., id=...), ...]
-tok.select("ACGTTGCAAC")      # token start positions: [0, ...]
+tok.encode("ACGTTGCAAC")      # [Token(position=1, length=..., seq=..., id=...), ...]
+tok.select("ACGTTGCAAC")      # token start positions, 1-based: [1, ...]
 tok.seeds("ACGTTGCAAC", 8)    # tokens of at least 8 bases
 
 for name, seq in read_fastq("reads/exact/bacteria/ecoli.fastq"):   # .fastq.gz works too
@@ -129,7 +130,7 @@ python3 bpe/bpe_tokenizer.py train genomes/bacteria/ecoli.fna 16384 results/bpe/
 ```
 
 Tokenize a genome, optionally with a smaller vocabulary. This prints
-`position  length  token`; the output is large, so it goes in an ignored folder:
+`position  length  token` (1-based positions); the output is large, so it goes in an ignored folder:
 
 ```bash
 mkdir -p results/bpe/tokens
@@ -234,14 +235,14 @@ accuracy also degrade across species still needs the shared test harness.
 
 ## Using BPE with the shared harness
 
-- **Selected positions:** each token's start, from `tok.select(seq)`.
+- **Selected positions:** each token's start, 1-based, from `tok.select(seq)`.
 - **Seeds for read mapping:** tokens of at least some minimum length, from
   `tok.seeds(seq, min_length)`. Very short tokens such as single bases match almost
   everywhere in the genome.
 - **Matching density:** pick the vocabulary size whose density in
   `results/bpe/density.tsv` is closest to the minimizer/syncmer density being
   compared, then use `tok.truncated(vocab_size)`.
-- **Coordinates:** positions are relative to the sequence passed in. The read
+- **Coordinates:** positions are 1-based and relative to the sequence passed in. The read
   simulator removes leading Ns from each record (chr21 starts with 5,010,000 Ns), so
   for chr21 run BPE on the same cleaned sequence the harness uses, or add the offset.
 
