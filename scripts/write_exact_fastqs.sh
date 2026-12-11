@@ -18,6 +18,9 @@
 #
 # The bacteria give about 1.4 million reads (~850 MB); chr21 gives about
 # 1.5 million reads (~950 MB).
+#
+# AI Disclosure: Claude helped generate the actual commands and put it in the correct syntax to run in the terminal.
+#               Psuedocode was given to convey intent, and the resulting output was edited by us to match desired requirements.
 
 set -euo pipefail #More strict error checking to make sure any issues with the script immediately throw error and are easily caught
 cd "$(dirname "$0")/.." #Go to parent directory

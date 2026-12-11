@@ -22,6 +22,9 @@
 #   reads/mutated/B/bacteria/<name>.fastq
 #   reads/mutated/B/human/chr21.fastq
 #
+# AI Disclosure: Claude helped generate the actual commands and put it in the correct syntax to run in the terminal.
+#               Psuedocode was given to convey intent, and the resulting output was edited by us to match desired requirements.
+#
 # *****************************************
 #
 # CRITICAL!!!!! DO NOT RUN THIS UNLESS YOU HAVE MINIMUM ***15 GB FREE DISK SPACE***! IT WILL EAT UP EVERYTHING AND MAKE YOUR
