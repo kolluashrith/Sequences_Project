@@ -9,8 +9,8 @@
 #                                        # extract chr21 from an hg38 file you already
 #                                        # have (.fa or .fa.gz) instead of downloading
 #
-# One chromosome, not the whole genome: the whole 3.1 Gb genome is larger than a
-# Java String can hold, and the project plan uses a single chromosome.
+# One chromosome, not the whole genome: the whole 3.1 Gb genome is too large to
+# tokenize in memory, and the project plan uses a single chromosome.
 # Lowercase letters (soft-masked repeats) are read as normal bases; runs of N are
 # skipped by the tokenizer.
 set -euo pipefail

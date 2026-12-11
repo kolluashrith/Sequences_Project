@@ -17,15 +17,15 @@ minimizers/
     minimizer.py            (w, k)-minimizers, hash ordering
 syncmers/
     closed_syncmer.py       closed syncmers, hash ordering
-bpe/                        BPE tokenizer (package bpe)
-    BPETokenizer.java       training, encoding, command line
-    BPETest.java            checks against a brute-force version
+bpe/                        BPE tokenizer (Python)
+    bpe_tokenizer.py        training, encoding, command line
+    test_bpe.py             checks against a brute-force version
     BPE.md                  BPE documentation and results
 scripts/
     download_bacteria.sh    10 bacterial genomes   -> genomes/bacteria/
     download_human.sh       human chr21            -> genomes/human/
     bpe/
-        bpe_train.sh            compile, test, train BPE on every genome
+        bpe_train.sh            test, then train BPE on every genome
         bpe_cross_species.sh    tokenize every genome with every tokenizer
 results/
     bpe/                    BPE merges and density tables (small, committed)
@@ -34,14 +34,12 @@ genomes/                    genome files (not committed; created by the scripts)
 reads/
     exact/                  Exact-read simulated FASTQ files to evaluate performance accuracy
     mutated/                Mutated-read simulated FASTQ files to evaluate robustness
-build/                      compiled .class files (not committed)
 ```
 
 ## Requirements
 
-- Python 3 (`python3 --version`), for the minimizer and closed syncmer code. It uses only the
-  standard library, so there is nothing to install.
-- Java 11 or newer (`java -version`), for BPE
+- Python 3.8 or newer (`python3 --version`). All the code uses only the standard library,
+  so there is nothing to install.
 - `curl` (preinstalled on macOS)
 
 ## Genomes
@@ -132,7 +130,8 @@ wget -c -t 10 https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.fa.gz
 ```
 
 The experiments use a single chromosome, chr21 (46 Mb, of which 40 Mb are not N): the
-whole 3.1 Gb genome is too large for the Java code to hold in memory.
+whole 3.1 Gb genome is too large to process in memory, and the project plan uses one
+chromosome.
 `scripts/download_human.sh` downloads chr21 on its own. If you already have the full
 `hg38.fa.gz`, it can extract chr21 from that file instead:
 
@@ -141,8 +140,6 @@ HG38=path/to/hg38.fa.gz scripts/download_human.sh
 ```
 
 ## Running the schemes
-
-Compiled classes go in `build/` so they stay out of the source folders.
 
 ### Minimizers
 
@@ -155,13 +152,13 @@ Arguments: FASTA file, k, w. Prints `position  k-mer` for each selected k-mer, w
 
 ### BPE
 
-Train and evaluate on every genome (about 7 minutes):
+Train and evaluate on every genome (about 10 minutes):
 
 ```bash
 scripts/bpe/bpe_train.sh
 ```
 
-Cross-species test (about 7 minutes):
+Cross-species test (about 22 minutes):
 
 ```bash
 scripts/bpe/bpe_cross_species.sh
@@ -202,8 +199,8 @@ For each fastq file, the actual base pairs of match start and end are in the rea
 
 `.gitignore` excludes:
 
-- **`build/` and `*.class`:** compiled code, recreated by `javac`.
 - **`genomes/`, `reads/` and genome files** (`*.fa`, `*.fna`, `*.fastq`, `*.gz`, `*.zip`): too
   large for git; recreate with the download scripts.
 - **Token files** (`*_tokens.tsv`, `results/**/tokens/`): the full tokenization of a
-  genome is tens of MB; recreate with `bpe.BPETokenizer encode`.
+  genome is tens of MB; recreate with `python3 bpe/bpe_tokenizer.py encode`.
+- **`__pycache__/` and `*.pyc`:** Python's compiled-file cache.
