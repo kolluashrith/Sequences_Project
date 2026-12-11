@@ -19,5 +19,9 @@ mutated
 results/**/tokens/
 *_tokens.tsv
 
+# Python caches
+__pycache__/
+*.pyc
+
 # macOS
 .DS_Store

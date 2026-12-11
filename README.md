@@ -13,7 +13,10 @@ mutations, and test whether those metrics predict how well each scheme seeds rea
 ```
 README.md
 .gitignore
-MinimizerSampler.java       (w, k)-minimizers, lexicographic order
+minimizers/
+    minimizer.py            (w, k)-minimizers, hash ordering
+syncmers/
+    closed_syncmer.py       closed syncmers, hash ordering
 bpe/                        BPE tokenizer (package bpe)
     BPETokenizer.java       training, encoding, command line
     BPETest.java            checks against a brute-force version
@@ -36,7 +39,9 @@ build/                      compiled .class files (not committed)
 
 ## Requirements
 
-- Java 11 or newer (`java -version`)
+- Python 3 (`python3 --version`), for the minimizer and closed syncmer code. It uses only the
+  standard library, so there is nothing to install.
+- Java 11 or newer (`java -version`), for BPE
 - `curl` (preinstalled on macOS)
 
 ## Genomes
@@ -142,14 +147,11 @@ Compiled classes go in `build/` so they stay out of the source folders.
 ### Minimizers
 
 ```bash
-javac -d build MinimizerSampler.java
+python3 minimizers/minimizer.py genomes/bacteria/ecoli.fna 15 10
 ```
 
-```bash
-java -cp build MinimizerSampler genomes/bacteria/ecoli.fna 15 10
-```
-
-Arguments: FASTA file, k, w. Prints `position  k-mer` for each selected k-mer.
+Arguments: FASTA file, k, w. Prints `position  k-mer` for each selected k-mer, with
+1-based positions. See [Notes on the minimizer and syncmer code](#notes-on-the-minimizer-and-syncmer-code).
 
 ### BPE
 
@@ -169,7 +171,22 @@ See [`bpe/BPE.md`](bpe/BPE.md) for the individual commands and the results.
 
 ### Closed syncmers
 
-To be added.
+```bash
+python3 syncmers/closed_syncmer.py genomes/bacteria/ecoli.fna 15 11
+```
+
+Arguments: FASTA file, k, s (s < k). Prints `position  k-mer` for each selected k-mer, with
+1-based positions. A k-mer is selected if its smallest s-mer is at its first or last
+offset.
+
+### Notes on the minimizer and syncmer code
+
+- **Hash ordering.** Minimizers rank k-mers and closed syncmers rank s-mers by their
+  `zlib.crc32` value, not lexicographically. The one-line function is duplicated:
+  `kmer_hash` in `minimizers/minimizer.py` and `smer_hash` in `syncmers/closed_syncmer.py`.
+  **If the hash is changed in one file, change it in the other**, so both schemes use the
+  same ordering. Any change also changes which positions are selected, so results from
+  before the change are not comparable with results after it.
 
 ### Test Harness
 
