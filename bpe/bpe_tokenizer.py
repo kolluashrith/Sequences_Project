@@ -38,7 +38,7 @@ Using it from Python (run from the repo root):
     starts = tok.select("ACGTTGCA...")       # token start positions only (list of int)
     seeds  = tok.seeds("ACGTTGCA...", 8)     # tokens of at least 8 bases, e.g. as mapping seeds
 
-Main API
+Functions you can use
   BPETokenizer.train(sequence, vocab_size)  learn merges from a sequence
   BPETokenizer.load(path) / tok.save(path)  read / write a merges file
   tok.truncated(vocab_size)                 the same tokenizer with fewer merges
