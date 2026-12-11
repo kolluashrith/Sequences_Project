@@ -1,15 +1,14 @@
 # BPE tokenizer
 
 Greedy byte-pair-encoding (BPE) tokenizer for DNA, used as the third sampling scheme
-alongside minimizers and closed syncmers.
+alongside minimizers and closed syncmers. Pure Python 3, no extra packages.
 
 | File | Contents |
 |---|---|
-| `BPETokenizer.java` | Training, encoding, saving/loading merges, command-line interface |
-| `BPETest.java` | Checks against a slow brute-force version, plus hand-worked examples |
+| `bpe_tokenizer.py` | The tokenizer: training, encoding, saving/loading merges, command line. Its docstring lists every function. |
+| `test_bpe.py` | Checks against a slow brute-force version, plus hand-worked examples |
 
-Both files are in the Java package `bpe`, so compile and run them **from the repo root**
-and use the full class names (`bpe.BPETokenizer`, `bpe.BPETest`).
+Run everything **from the repo root**.
 
 ## How it works
 
@@ -27,26 +26,58 @@ Other details:
 
 - **N and other non-ACGT characters** break the sequence: no token contains or spans
   them. Separate FASTA records (e.g. plasmids) are also kept apart. Lowercase
-  (soft-masked) bases are read as normal bases. Positions are 0-based, in the original
-  sequence coordinates.
+  (soft-masked) bases are read as normal bases. Positions are 0-based, in the
+  coordinates of the sequence passed in.
 - **Vocabulary size** = 4 bases + number of merges. The merges for a smaller vocabulary
   are always the first merges of a larger one, so a single training run covers every
-  smaller size (`truncated(v)` in code, or the `sweep` command).
+  smaller size (`truncated(v)` and `sweep` in code, or the `sweep` command).
 - **Speed:** pair counts are updated incrementally, so each merge touches only the
-  positions where that pair occurs. Training to 16,384 tokens takes 1–11 s per
-  bacterial genome and about 1 minute for chr21 or all 10 bacteria combined
-  (about 2.5 GB of memory).
+  positions where that pair occurs. Training to 16,384 tokens takes 2-32 s per
+  bacterial genome and about 2 minutes for chr21 or all 10 bacteria combined.
+  Encoding visits only the merges whose pairs actually occur, so a 300 bp read takes
+  about 0.5 ms.
+
+## Using it from Python
+
+This is the part the shared test harness uses.
+
+```python
+from bpe.bpe_tokenizer import BPETokenizer, read_fasta, read_fastq
+
+# load a trained tokenizer (or train one: BPETokenizer.train(sequence, vocab_size))
+tok = BPETokenizer.load("results/bpe/merges/ecoli_16384.tsv").truncated(4096)
+
+tok.encode("ACGTTGCAAC")      # [Token(position=0, length=..., seq=..., id=...), ...]
+tok.select("ACGTTGCAAC")      # token start positions: [0, ...]
+tok.seeds("ACGTTGCAAC", 8)    # tokens of at least 8 bases
+
+for name, seq in read_fastq("reads/exact/bacteria/ecoli.fastq"):   # .fastq.gz works too
+    starts = tok.select(seq)
+```
+
+| Function | Returns |
+|---|---|
+| `BPETokenizer.train(sequence, vocab_size)` | A tokenizer learned from `sequence` |
+| `BPETokenizer.load(path)`, `tok.save(path)` | Read or write a merges file |
+| `tok.truncated(vocab_size)` | The same tokenizer with only its first `vocab_size - 4` merges |
+| `tok.encode(sequence)` | List of `Token(position, length, seq, id)` covering the sequence |
+| `tok.select(sequence)` | Token start positions (the selected positions) |
+| `tok.seeds(sequence, min_length)` | Tokens of at least `min_length` bases |
+| `tok.sweep(sequence, sizes)` | `{vocab_size: (token_count, longest_token)}` for several sizes in one pass |
+| `tok.vocab_size`, `tok.num_merges`, `tok.merges`, `tok.token_string(id)` | Information about the vocabulary |
+| `read_fasta(path)` | One uppercase string from a FASTA file (records joined with N; `.gz` works) |
+| `read_fastq(path)` | `(name, sequence)` for each read (`.gz` works) |
 
 ## Running everything
 
-From the repo root, after downloading the genomes (see the main README):
+After downloading the genomes (see the main README):
 
 ```bash
 scripts/bpe/bpe_train.sh
 ```
 
-This compiles the code into `build/`, runs the tests, then for each genome in
-`genomes/bacteria/` and `genomes/human/`, plus all bacteria combined:
+This runs the tests, then for each genome in `genomes/bacteria/` and
+`genomes/human/`, plus all bacteria combined:
 
 - trains a tokenizer to 16,384 tokens → `results/bpe/merges/<genome>_16384.tsv`
 - measures density at several vocabulary sizes → one table, `results/bpe/density.tsv`
@@ -60,11 +91,12 @@ scripts/bpe/bpe_cross_species.sh
 Output: `results/bpe/cross_species.tsv`, one row per (training genome, test genome,
 vocabulary size).
 
-Both scripts accept settings as environment variables, for example a larger vocabulary
-or more memory:
+The training script takes about 10 minutes and the cross-species script about
+22 minutes. Both accept settings as environment variables, for example a larger
+vocabulary:
 
 ```bash
-VOCAB=65536 JAVA_MEM=8g scripts/bpe/bpe_train.sh
+VOCAB=65536 scripts/bpe/bpe_train.sh
 ```
 
 ## Results files
@@ -83,23 +115,17 @@ two scripts above.
 
 ## Individual commands
 
-Compile:
+Run the tests (should print `All 2667 checks passed.`):
 
 ```bash
-javac -d build bpe/*.java
-```
-
-Run the tests (should print `All 2666 checks passed.`):
-
-```bash
-java -cp build bpe.BPETest
+python3 bpe/test_bpe.py
 ```
 
 Train a tokenizer and save its merges. An optional last argument trains on only the
 first N bases:
 
 ```bash
-java -cp build bpe.BPETokenizer train genomes/bacteria/ecoli.fna 16384 results/bpe/merges/ecoli_16384.tsv
+python3 bpe/bpe_tokenizer.py train genomes/bacteria/ecoli.fna 16384 results/bpe/merges/ecoli_16384.tsv
 ```
 
 Tokenize a genome, optionally with a smaller vocabulary. This prints
@@ -110,17 +136,14 @@ mkdir -p results/bpe/tokens
 ```
 
 ```bash
-java -cp build bpe.BPETokenizer encode results/bpe/merges/ecoli_16384.tsv genomes/bacteria/ecoli.fna 4096 > results/bpe/tokens/ecoli_4096_tokens.tsv
+python3 bpe/bpe_tokenizer.py encode results/bpe/merges/ecoli_16384.tsv genomes/bacteria/ecoli.fna 4096 > results/bpe/tokens/ecoli_4096_tokens.tsv
 ```
 
 Measure density at several vocabulary sizes:
 
 ```bash
-java -cp build bpe.BPETokenizer sweep results/bpe/merges/ecoli_16384.tsv genomes/bacteria/ecoli.fna 256,1024,4096,16384
+python3 bpe/bpe_tokenizer.py sweep results/bpe/merges/ecoli_16384.tsv genomes/bacteria/ecoli.fna 256,1024,4096,16384
 ```
-
-For chr21 or other large inputs, give Java more memory with `-Xmx6g`, e.g.
-`java -Xmx6g -cp build bpe.BPETokenizer train ...`.
 
 ## Results: density on each genome
 
@@ -211,9 +234,19 @@ accuracy also degrade across species still needs the shared test harness.
 
 ## Using BPE with the shared harness
 
-- **Selected positions:** each token's start, from `encode(seq)`.
+- **Selected positions:** each token's start, from `tok.select(seq)`.
 - **Seeds for read mapping:** tokens of at least some minimum length, from
-  `BPETokenizer.filterByLength(tokens, minLen)`. Very short tokens such as single bases
-  match almost everywhere in the genome.
+  `tok.seeds(seq, min_length)`. Very short tokens such as single bases match almost
+  everywhere in the genome.
 - **Matching density:** pick the vocabulary size whose density in
-  `results/bpe/density.tsv` is closest to the minimizer/syncmer density being compared.
+  `results/bpe/density.tsv` is closest to the minimizer/syncmer density being
+  compared, then use `tok.truncated(vocab_size)`.
+- **Coordinates:** positions are relative to the sequence passed in. The read
+  simulator removes leading Ns from each record (chr21 starts with 5,010,000 Ns), so
+  for chr21 run BPE on the same cleaned sequence the harness uses, or add the offset.
+
+## Earlier Java version
+
+The first version of this tokenizer was written in Java (`BPETokenizer.java`,
+`BPETest.java`). The Python version produces identical merges files and results, and
+reads the same merges file format, so the files in `results/bpe/` did not change.

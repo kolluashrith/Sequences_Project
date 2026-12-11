@@ -9,21 +9,19 @@
 # Optional settings, as environment variables:
 #   VOCAB=16384                 which trained merges files to use (must match bpe_train.sh)
 #   SIZES=256,1024,4096,16384   vocabulary sizes to test
-#   JAVA_MEM=6g
+#   PYTHON=python3
 #
 # Output:
 #   results/bpe/cross_species.tsv   one row per (training genome, test genome, vocabulary size)
 #
-# With 10 bacteria, the combined set and chr21 this takes about 7 minutes.
+# With 10 bacteria, the combined set and chr21 this takes about 22 minutes.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 VOCAB="${VOCAB:-16384}"
 SIZES="${SIZES:-256,1024,4096,16384}"
-JAVA_MEM="${JAVA_MEM:-6g}"
-RUN="java -Xmx$JAVA_MEM -cp build"
-
-javac -d build bpe/*.java
+PYTHON="${PYTHON:-python3}"
+BPE=("$PYTHON" bpe/bpe_tokenizer.py)
 
 shopt -s nullglob
 merges_files=(results/bpe/merges/*_"$VOCAB".tsv)
@@ -41,7 +39,7 @@ for merges in "${merges_files[@]}"; do
     for fa in "${test_genomes[@]}"; do
         test=$(basename "${fa%.*}")
         echo "  trained on $train -> tokenizing $test"
-        $RUN bpe.BPETokenizer sweep "$merges" "$fa" "$SIZES" \
+        "${BPE[@]}" sweep "$merges" "$fa" "$SIZES" \
             | awk -v a="$train" -v b="$test" 'NR > 1 { print a "\t" b "\t" $0 }' >> "$out"
     done
 done

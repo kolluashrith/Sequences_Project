@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles and tests the BPE code, then trains one tokenizer per genome, plus
+# Tests the BPE code, then trains one tokenizer per genome, plus
 # one on all 10 bacteria combined, and measures density at several
 # vocabulary sizes.
 #
@@ -9,7 +9,10 @@
 # Optional settings, as environment variables:
 #   VOCAB=16384                      largest vocabulary to train
 #   SIZES=16,64,256,1024,4096,16384  vocabulary sizes for the density table
-#   JAVA_MEM=6g                      Java memory; the combined and human runs need 3-4 GB
+#   PYTHON=python3
+#
+# Takes about 10 minutes; the human chromosome and the all-bacteria tokenizer take
+# about 2 minutes each and use about 3 GB of memory.
 #
 # Output:
 #   results/bpe/merges/<genome>_<VOCAB>.tsv   learned merges (one tokenizer per genome)
@@ -19,13 +22,11 @@ cd "$(dirname "$0")/../.."
 
 VOCAB="${VOCAB:-16384}"
 SIZES="${SIZES:-16,64,256,1024,4096,16384}"
-JAVA_MEM="${JAVA_MEM:-6g}"
-RUN="java -Xmx$JAVA_MEM -cp build"
+PYTHON="${PYTHON:-python3}"
+BPE=("$PYTHON" bpe/bpe_tokenizer.py)
 
-echo "== Compiling"
-javac -d build bpe/*.java
 echo "== Running tests"
-$RUN bpe.BPETest
+"$PYTHON" bpe/test_bpe.py
 
 shopt -s nullglob
 genomes=(genomes/bacteria/*.fna genomes/human/*.fa)
@@ -50,8 +51,8 @@ for fa in "${genomes[@]}"; do
     name=$(basename "${fa%.*}")
     merges="results/bpe/merges/${name}_${VOCAB}.tsv"
     echo "== $name"
-    $RUN bpe.BPETokenizer train "$fa" "$VOCAB" "$merges"
-    $RUN bpe.BPETokenizer sweep "$merges" "$fa" "$SIZES" \
+    "${BPE[@]}" train "$fa" "$VOCAB" "$merges"
+    "${BPE[@]}" sweep "$merges" "$fa" "$SIZES" \
         | awk -v g="$name" 'NR > 1 { print g "\t" $0 }' >> "$out"
 done
 

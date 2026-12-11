@@ -28,6 +28,8 @@ _checks = [0]
 def check(ok, message):
     _checks[0] += 1
     if not ok:
+        if "pytest" in sys.modules:
+            raise AssertionError(message)  # let pytest report it as a failed test
         _failures.append(message)
         print("FAIL:", message)
 
