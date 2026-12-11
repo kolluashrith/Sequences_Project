@@ -22,7 +22,7 @@ freq_minimizers/            frequency-based minimizers (rarest k-mer first)
     freq_minimizer.py       counting, selection, command line
     test_freq_minimizer.py  checks against brute force and minimizer.py
     fm_stats.py             genome-level comparison with random minimizers
-    README.md               how the algorithm works, and results
+    freq_minimizers.md      how the algorithm works, and results
 bpe/                        BPE tokenizer (Python)
     bpe_tokenizer.py        training, encoding, command line
     test_bpe.py             checks against a brute-force version
@@ -202,7 +202,7 @@ Compare with random minimizers on every genome (about 8 minutes; chr21 needs abo
 scripts/freq_minimizers/fm_stats.sh
 ```
 
-See [`freq_minimizers/README.md`](freq_minimizers/README.md) for how the algorithm works,
+See [`freq_minimizers/freq_minimizers.md`](freq_minimizers/freq_minimizers.md) for how the algorithm works,
 a worked example, and the results.
 
 ### Notes on the minimizer and syncmer code
