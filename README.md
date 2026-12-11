@@ -4,8 +4,9 @@ Final project for **Computational Genomics: Sequences**.
 
 Ashrith Kollu · Julia Tuinman · Mischa Kumar
 
-We compare three ways of sampling a DNA sequence: **minimizers**, **closed syncmers** and
-a **byte-pair-encoding (BPE) tokenizer**. We measure density, spacing and robustness to
+We compare four ways of sampling a DNA sequence: **minimizers**, **closed syncmers**,
+**frequency-based minimizers** and a **byte-pair-encoding (BPE) tokenizer**. The first two
+use a fixed (hash) ordering; the last two learn from k-mer or pair frequencies in a genome. We measure density, spacing and robustness to
 mutations, and test whether those metrics predict how well each scheme seeds read mapping.
 
 ## Repository layout
@@ -17,6 +18,11 @@ minimizers/
     minimizer.py            (w, k)-minimizers, hash ordering
 syncmers/
     closed_syncmer.py       closed syncmers, hash ordering
+freq_minimizers/            frequency-based minimizers (rarest k-mer first)
+    freq_minimizer.py       counting, selection, command line
+    test_freq_minimizer.py  checks against brute force and minimizer.py
+    fm_stats.py             genome-level comparison with random minimizers
+    README.md               how the algorithm works, and results
 bpe/                        BPE tokenizer (Python)
     bpe_tokenizer.py        training, encoding, command line
     test_bpe.py             checks against a brute-force version
@@ -27,8 +33,11 @@ scripts/
     bpe/
         bpe_train.sh            test, then train BPE on every genome
         bpe_cross_species.sh    tokenize every genome with every tokenizer
+    freq_minimizers/
+        fm_stats.sh             test, then compare with random minimizers on every genome
 results/
     bpe/                    BPE merges and density tables (small, committed)
+    freq_minimizers/        k-mer repetitiveness and density tables (small, committed)
 docs/                       proposal, midterm presentation
 genomes/                    genome files (not committed; created by the scripts)
 reads/
@@ -176,12 +185,33 @@ Arguments: FASTA file, k, s (s < k). Prints `position  k-mer` for each selected 
 1-based positions. A k-mer is selected if its smallest s-mer is at its first or last
 offset.
 
+### Frequency-based minimizers
+
+```bash
+python3 freq_minimizers/freq_minimizer.py genomes/bacteria/ecoli.fna 15 10
+```
+
+Arguments: FASTA file, k, w, and optionally a second FASTA to count k-mers in (default: the
+same file). Same output as the minimizer: `position  k-mer`, 1-based. The k-mers are
+ordered by how often they occur in the genome, rarest first, with the crc32 hash as
+tie-breaker, so with all counts equal it selects exactly what `minimizers/minimizer.py` does.
+
+Compare with random minimizers on every genome (about 8 minutes; chr21 needs about 6 GB of memory):
+
+```bash
+scripts/freq_minimizers/fm_stats.sh
+```
+
+See [`freq_minimizers/README.md`](freq_minimizers/README.md) for how the algorithm works,
+a worked example, and the results.
+
 ### Notes on the minimizer and syncmer code
 
 - **Hash ordering.** Minimizers rank k-mers and closed syncmers rank s-mers by their
   `zlib.crc32` value, not lexicographically. The one-line function is duplicated:
-  `kmer_hash` in `minimizers/minimizer.py` and `smer_hash` in `syncmers/closed_syncmer.py`.
-  **If the hash is changed in one file, change it in the other**, so both schemes use the
+  `kmer_hash` in `minimizers/minimizer.py` and `freq_minimizers/freq_minimizer.py` (as the
+  tie-breaker), and `smer_hash` in `syncmers/closed_syncmer.py`.
+  **If the hash is changed in one file, change it in the others**, so both schemes use the
   same ordering. Any change also changes which positions are selected, so results from
   before the change are not comparable with results after it.
 
