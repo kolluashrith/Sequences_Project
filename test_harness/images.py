@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results" / "benchmark"
 OUT = RESULTS / "plots"
 
-#SKIP_GENOMES = {"chr21"}   # still running; remove from this set to include it
+SKIP_GENOMES = {}   # still running; remove from this set to include it
 W = 10                     # window for the burden, gap, cost and divergence plots (density 0.18)
 TRADEOFF_BURDEN = 0.05     # burden for the density trade-off plot
 MIN_BUCKET_READS = 50      # divergence buckets with fewer reads are not plotted
