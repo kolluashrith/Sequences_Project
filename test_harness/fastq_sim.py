@@ -42,6 +42,8 @@ Usage, from the repo root (download the genomes first):
   python3 scripts/fastq_sim.py genomes/bacteria genomes/human --out-dir reads
 
 Output (default): reads/<genome>.fastq
+
+AI Disclosure: Again, used Claude for syntax edits and making sure there was no redundancy and checking for algorithm validity. Claude also suggested the CIGAR format as a way of saving the edits instead of just the starting base to allow for future downstream processing if needed as well. CIGAR was put in by Claude.
 """
 import argparse
 import bisect

@@ -84,6 +84,8 @@ Usage, from the repo root:
   python3 test_harness/benchmark.py genomes/bacteria/mycoplasma.fna
   python3 test_harness/benchmark.py genomes/bacteria --max-reads 0
   python3 test_harness/benchmark.py genomes/bacteria/ecoli.fna --k 15
+
+AI Disclosure: Claude was used to separate out code into methods that could easily be read by graders. It also optimized some of my old methods by using packages that do it better. Basically a lot of organizational and error checking stuff was aided by AI. Again, it was verified and implemented by us.
 """
 
 import argparse

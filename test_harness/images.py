@@ -1,7 +1,7 @@
 """Plots the benchmark results of test_harness/benchmark.py as PNGs.
 
 Reads results/benchmark/<genome>/{schemes,gaps,burden,divergence}.tsv for every
-bacterial genome found there (chr21 is skipped for now) and writes, in
+genome found there and writes, in
 results/benchmark/plots/:
 
   accuracy_vs_burden.png          fraction of reads mapped correctly vs mutation burden,
@@ -11,14 +11,21 @@ results/benchmark/plots/:
   conservation_vs_burden.png      seed conservation vs burden, with the ideal (seeds with
                                   no mutation inside) as a dashed ceiling
   conservation_vs_burden_mean.png
+  fig1_conservation_narrow.png    the paper's Figure 1: the conservation mean panel at 4.6 x 3 in,
+                                  bacteria only, no title, legend inside the plot
   density_tradeoff.png            accuracy and conservation at burden TRADEOFF_BURDEN vs
-                                  measured density, over the whole WINDOWS sweep
+                                  measured density over the whole WINDOWS sweep (mean)
+  density_tradeoff_accuracy.png   the same per genome
+  density_tradeoff_conservation.png
   gaps.png                        distribution of gaps between consecutive seeds at w = W
   cost.png                        index size, reference build time and per-read time at
                                   w = W, mean over bacteria (dots = single genomes)
   cost.tsv                        the same numbers per genome, as a table
   accuracy_vs_read_divergence.png accuracy vs each read's own divergence (divergence.tsv)
   accuracy_vs_read_divergence_mean.png
+
+Genomes in HUMAN (chr21) get their own panel at the end of each per-genome figure
+(and their own row in cost.png) but are left out of the "All bacteria" mean.
 
 Burden and divergence plots use w = W. Real-world divergence ranges are shaded:
 0.1-1% Illumina error, 1-3% strain variation, 5% species boundary (95% ANI),
@@ -29,9 +36,10 @@ are drawn hollow and dashed and marked "density not matched" in the legend.
 In the mean panels a point counts as not matched if it is not matched in any genome.
 
 Usage, from the repo root (needs matplotlib: python3 -m pip install matplotlib):
-  python3 test_harness/plot_benchmark.py
+  python3 test_harness/images.py
 
 AI Disclosure: Claude was used to convert raw data from .tsv files into graphs. Not all graphs were used in the final report, but we prompted it for all the ones we were interested in just to see what the data showed. The graphs of interest were then selected and reported in the results.
+Later, also asked it to redo figure 1 so that it was narrower so it could fit into the page limit.
 
 """
 
@@ -49,7 +57,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results" / "benchmark"
 OUT = RESULTS / "plots"
 
-SKIP_GENOMES = {}   # still running; remove from this set to include it
+HUMAN = {"chr21"}          # drawn as extra panels, kept out of the bacterial mean
 W = 10                     # window for the burden, gap, cost and divergence plots (density 0.18)
 TRADEOFF_BURDEN = 0.05     # burden for the density trade-off plot
 MIN_BUCKET_READS = 50      # divergence buckets with fewer reads are not plotted
@@ -76,7 +84,7 @@ plt.rcParams.update({
 })
 
 
-# reading
+# ------------------------------------------------------------------ reading
 
 def read_tsv(path):
     with open(path, newline="") as f:
@@ -86,13 +94,17 @@ def read_tsv(path):
 def load_genomes():
     genomes = {}
     for d in sorted(RESULTS.iterdir()):
-        if d.name.startswith(".") or not d.is_dir() or d.name in SKIP_GENOMES:
+        if d.name.startswith(".") or not d.is_dir():
             continue  # also skips macOS ._* files and the plots folder (no TSVs)
         if not (d / "burden.tsv").is_file():
             continue
         genomes[d.name] = {name: read_tsv(d / f"{name}.tsv")
                            for name in ("schemes", "gaps", "burden", "divergence")}
     return genomes
+
+
+def human_label(name):
+    return f"{name} (human, not in mean)"
 
 
 def num(x):
@@ -109,7 +121,7 @@ def mean(xs):
     return sum(xs) / len(xs) if xs else float("nan")
 
 
-# drawing
+# ----------------------------------------------------------------- drawing
 
 def shade_ranges(ax, top_labels=True):
     ax.set_xscale("symlog", linthresh=0.1, linscale=0.5)
@@ -170,7 +182,7 @@ def finish(fig, axes, title, handles, path):
     print(f"  wrote {path.relative_to(ROOT)}")
 
 
-# per-genome series
+# ------------------------------------------------------- per-genome series
 
 def burden_series(genome, metric, w=W):
     """scheme -> (burden %, value, matched) points at window w."""
@@ -256,16 +268,17 @@ def plot_series(ax, series):
     return unmatched
 
 
-#figures
+# ------------------------------------------------------------------ figures
 
-def divergence_figure(genomes, series_fn, ylabel, title, stem, ideal_fn=None, mean_fn=None):
+def divergence_figure(genomes, human, series_fn, ylabel, title, stem, ideal_fn=None, mean_fn=None):
     names = list(genomes)
     panels = [("All bacteria (mean of %d)" % len(names), mean_fn())] + \
-             [(n, series_fn(genomes[n])) for n in names]
+             [(n, series_fn(genomes[n])) for n in names] + \
+             [(human_label(n), series_fn(human[n])) for n in human]
     ideals = None
     if ideal_fn:
         ideals = [mean_series([ideal_fn(genomes[n]) for n in names])] + \
-                 [ideal_fn(genomes[n]) for n in names]
+                 [ideal_fn(genomes[n]) for n in names] + [ideal_fn(human[n]) for n in human]
 
     def draw(ax, i, label, series, big=False):
         shade_ranges(ax, top_labels=(i == 0 or big))
@@ -295,30 +308,38 @@ def divergence_figure(genomes, series_fn, ylabel, title, stem, ideal_fn=None, me
            OUT / f"{stem}_mean.png")
 
 
-def tradeoff_figure(genomes):
+def tradeoff_figure(genomes, human):
     names = list(genomes)
-    rows = [("correct", "accuracy (fraction correct)"),
-            ("conservation", "seed conservation")]
-    n = len(names) + 1
-    fig, axes = plt.subplots(2, n, figsize=(3.0 * n, 5.6), squeeze=False)
+    rows = [("correct", "accuracy (fraction correct)", "accuracy"),
+            ("conservation", "seed conservation", "conservation")]
+    title = f"at {100 * TRADEOFF_BURDEN:g}% divergence"
+    # mean only: accuracy and conservation side by side
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
     unmatched = False
-    for r, (metric, ylabel) in enumerate(rows):
-        panels = [("All bacteria (mean)", mean_tradeoff(genomes, metric))] + \
-                 [(g, tradeoff_series(genomes[g], metric)) for g in names]
-        for c, (label, series) in enumerate(panels):
-            ax = axes[r][c]
+    for ax, (metric, ylabel, _) in zip(axes, rows):
+        unmatched |= plot_series(ax, mean_tradeoff(genomes, metric))
+        ax.set_xlabel("density (seeds per k-mer)")
+        ax.set_ylabel(ylabel)
+    axes[0].set_title(f"All bacteria (mean of {len(names)})", loc="left", fontsize=9, color=INK)
+    finish(fig, axes, f"Density trade-off {title}", legend_handles(unmatched),
+           OUT / "density_tradeoff.png")
+    # one grid per metric, panel per genome
+    for metric, ylabel, word in rows:
+        panels = [(f"All bacteria (mean of {len(names)})", mean_tradeoff(genomes, metric))] + \
+                 [(g, tradeoff_series(genomes[g], metric)) for g in names] + \
+                 [(human_label(g), tradeoff_series(human[g], metric)) for g in human]
+        fig, axes = panel_grid(len(panels))
+        unmatched = False
+        for ax, (label, series) in zip(axes, panels):
             unmatched |= plot_series(ax, series)
-            if r == 0:
-                ax.set_title(label, loc="left", fontsize=9, color=INK)
+            ax.set_title(label, loc="left", fontsize=9, color=INK)
             ax.set_xlabel("density (seeds per k-mer)")
-            if c == 0:
-                ax.set_ylabel(ylabel)
-    finish(fig, axes.ravel(),
-           f"Density trade-off at {100 * TRADEOFF_BURDEN:g}% divergence",
-           legend_handles(unmatched), OUT / "density_tradeoff.png")
+            ax.set_ylabel(ylabel)
+        finish(fig, axes, f"Density trade-off: {word} {title}", legend_handles(unmatched),
+               OUT / f"density_tradeoff_{word}.png")
 
 
-def gaps_figure(genomes):
+def gaps_figure(genomes, human):
     names = list(genomes)
 
     def fractions(g):
@@ -337,10 +358,11 @@ def gaps_figure(genomes):
         for s, d in h.items():
             for k, v in d.items():
                 mean_h[s][k] += v / len(per)
-    panels = [("All bacteria (mean)", mean_h)] + [(n, per[n]) for n in names]
+    panels = [("All bacteria (mean)", mean_h)] + [(n, per[n]) for n in names] + \
+             [(human_label(n), fractions(human[n])) for n in human]
     ok_any = defaultdict(lambda: True)
-    for n in names:
-        for (s, w), ok in matched_map(genomes[n]).items():
+    for g in list(genomes.values()) + list(human.values()):
+        for (s, w), ok in matched_map(g).items():
             if w == W:
                 ok_any[s] &= ok
 
@@ -365,11 +387,10 @@ def gaps_figure(genomes):
            handles, OUT / "gaps.png")
 
 
-def cost_figure(genomes):
+def cost_figure(genomes, human):
     names = list(genomes)
     rows = []
-    for n in names:
-        g = genomes[n]
+    for n, g in list(genomes.items()) + list(human.items()):
         per_read = {}
         for r in g["burden"]:
             if int(r["w"]) == W and num(r["burden"]) == 0:
@@ -398,56 +419,103 @@ def cost_figure(genomes):
     metrics = [("index_mb", "index size (MB, packed)"),
                ("build_s", "reference build time (s)\nfit + sample + index"),
                ("per_read_us", "per-read time (µs)\nsample + map")]
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.4))
+    # one row of panels for the bacterial mean, one per human genome (much larger)
+    groups = [(f"Bacteria, mean of {len(names)} (dots = single genomes)",
+               [r for r in rows if r["genome"] in genomes])] + \
+             [(human_label(n).replace(", not in mean", ""), [r for r in rows if r["genome"] == n])
+              for n in human]
+    fig, axes2 = plt.subplots(len(groups), 3, figsize=(11, 3.0 * len(groups)), squeeze=False)
     present = [s for s in SCHEMES if any(r["scheme"] == s for r in rows)]
-    for ax, (key, xlabel) in zip(axes, metrics):
+    for gi, (glabel, grows) in enumerate(groups):
+      axes = axes2[gi]
+      axes[0].set_title(glabel, loc="left", fontsize=9, color=INK)
+      for ax, (key, xlabel) in zip(axes, metrics):
         for i, s in enumerate(present):
-            vals = [r[key] for r in rows if r["scheme"] == s]
-            ok = all(r["matched"] == "yes" for r in rows if r["scheme"] == s)
+            vals = [r[key] for r in grows if r["scheme"] == s]
+            ok = all(r["matched"] == "yes" for r in grows if r["scheme"] == s)
             m = mean(vals)
             ax.barh(i, m, height=0.6, color=COLORS[s] if ok else "white",
                     edgecolor=COLORS[s], hatch=None if ok else "//", lw=1.5)
             ax.plot(vals, [i] * len(vals), "o", ms=3.5, color=INK, alpha=0.6, zorder=3)
-            ax.text(m, i, f" {m:.3g}", va="center", ha="left", fontsize=8, color=INK)
+            label = f"{m:,.0f}" if m >= 100 else f"{m:.3g}"
+            ax.text(max(vals + [m]), i, "  " + label, va="center", ha="left", fontsize=8, color=INK)
         ax.set_yticks(range(len(present)))
         ax.set_yticklabels([LABELS[s] for s in present] if ax is axes[0] else [])
         ax.invert_yaxis()
         ax.set_xlabel(xlabel)
         ax.grid(axis="y", visible=False)
         ax.margins(x=0.25)
+    axes = axes2.ravel()
     handles = [Line2D([], [], color=INK, marker="o", ls="none", ms=3.5, alpha=0.6,
                       label="single genome")]
     if any(r["matched"] != "yes" for r in rows):
         handles.append(plt.Rectangle((0, 0), 1, 1, fc="white", ec=INK2, hatch="//",
                                      label="Density not matched"))
-    finish(fig, axes, f"Cost per scheme, mean over {len(names)} genome(s) (w = {W})",
+    finish(fig, axes, f"Cost per scheme (w = {W})",
            handles, OUT / "cost.png")
+
+
+def paper_fig1(genomes):
+    """The paper's Figure 1: conservation_vs_burden_mean.png made compact
+    (4.6 x 3.0 in, 300 dpi). No title or panel label (the caption says it) and the
+    legend sits in the empty lower-left corner. Mean over the bacteria only, so
+    chr21 is left out even if it is in genomes."""
+    bacteria = [g for n, g in genomes.items() if n != "chr21"]
+    series = mean_series([burden_series(g, "conservation") for g in bacteria])
+    ideal = mean_series([burden_series(g, "ideal_conservation") for g in bacteria])
+
+    fig, ax = plt.subplots(figsize=(4.6, 3.0))
+    shade_ranges(ax, top_labels=True)
+    unmatched = plot_series(ax, series)
+    by_x = defaultdict(list)   # ideal ceiling, the same for every scheme
+    for pts in ideal.values():
+        for x, y, _ in pts:
+            by_x[x].append(y)
+    xs = sorted(by_x)
+    ax.plot(xs, [mean(by_x[x]) for x in xs], color=INK, ls="--", lw=1.2, zorder=5)
+    ax.set_xlabel("divergence (% of bases changed)")
+    ax.set_ylabel("seed conservation")
+    ax.set_ylim(0.15, 1.05)
+    handles = legend_handles(unmatched, ideal=True)
+    for h in handles:
+        if h.get_label().startswith("Ideal"):
+            h.set_label("Ideal (no mutation in seed)")
+    ax.legend(handles=handles, loc="lower left", fontsize=7, frameon=True, framealpha=0.9,
+              edgecolor="none", borderpad=0.4, handlelength=2.2)
+    fig.tight_layout(pad=0.3)
+    path = OUT / "fig1_conservation_narrow.png"
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+    print(f"  wrote {path.relative_to(ROOT)}")
 
 
 # --------------------------------------------------------------------- main
 
 def main():
     genomes = load_genomes()
+    human = {n: genomes.pop(n) for n in list(genomes) if n in HUMAN}
     if not genomes:
         sys.exit(f"no results found in {RESULTS}")
     OUT.mkdir(parents=True, exist_ok=True)
-    print(f"plotting {len(genomes)} genome(s): {', '.join(genomes)}")
+    print(f"plotting {len(genomes)} bacteria: {', '.join(genomes)}"
+          + (f"; human: {', '.join(human)}" if human else ""))
     names = list(genomes)
 
     divergence_figure(
-        genomes, lambda g: burden_series(g, "correct"), "accuracy (fraction correct)",
+        genomes, human, lambda g: burden_series(g, "correct"), "accuracy (fraction correct)",
         "Accuracy vs divergence", "accuracy_vs_burden",
         mean_fn=lambda: mean_series([burden_series(genomes[n], "correct") for n in names]))
     divergence_figure(
-        genomes, lambda g: burden_series(g, "conservation"), "seed conservation",
+        genomes, human, lambda g: burden_series(g, "conservation"), "seed conservation",
         "Seed conservation vs divergence", "conservation_vs_burden",
         ideal_fn=lambda g: burden_series(g, "ideal_conservation"),
         mean_fn=lambda: mean_series([burden_series(genomes[n], "conservation") for n in names]))
-    tradeoff_figure(genomes)
-    gaps_figure(genomes)
-    cost_figure(genomes)
+    paper_fig1(genomes)
+    tradeoff_figure(genomes, human)
+    gaps_figure(genomes, human)
+    cost_figure(genomes, human)
     divergence_figure(
-        genomes, divergence_series, "accuracy (fraction correct)",
+        genomes, human, divergence_series, "accuracy (fraction correct)",
         "Accuracy vs per-read divergence", "accuracy_vs_read_divergence",
         mean_fn=lambda: mean_divergence_series(genomes))
 

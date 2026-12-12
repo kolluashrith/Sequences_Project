@@ -235,10 +235,11 @@ a worked example, and the results.
 
 ### Test Harness
 
-Generate fastq files locally by running the shell file:
+Generate both exact and mutated fastq files locally by running the shell files:
 
 ```bash
 bash scripts/write_exact_fastqs.sh
+bash scripts/write_mutated_fastqs.sh
 ```
 
 For each fastq file, the actual base pairs of match start and end are in the read name (starting with @, first line of each segment). Bases are 1-indexed.
