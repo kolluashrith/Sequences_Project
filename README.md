@@ -40,7 +40,7 @@ scripts/
     write_exact_fastqs.sh   exact simulated reads    -> reads/exact/
     write_mutated_reads.sh  mutated genomes + reads  -> reads/mutated/<burden>/
 results/
-    bpe/                    BPE merges and density tables (small, committed)
+    bpe/                    BPE density tables, and the trained merges (merges/) the benchmark loads
     freq_minimizers/        k-mer repetitiveness and density tables (small, committed)
     benchmark/              benchmark tables per genome, and plots/ (committed)
 docs/                       proposal, midterm presentation, project instructions
