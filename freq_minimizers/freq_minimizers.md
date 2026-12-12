@@ -248,6 +248,16 @@ It takes about 8 minutes, most of it chr21, and needs about 6 GB of memory for c
 
 ## Results
 
+**Why compare repeat seeds.** The project asks whether a scheme's properties predict how
+well it seeds read mapping. The frequency-based minimizer was added to separate BPE's
+two differences from minimizers (see [Why this scheme is in the project](#why-this-scheme-is-in-the-project)).
+Its one change from the random minimizer is to prefer rare k-mers, so the first thing
+to check is whether that change works: does it select fewer k-mers that occur more than
+once in the genome? A repeated seed matches several places in the reference, which
+makes a read harder to place. This section measures that on whole genomes, before any
+reads are mapped. The next section ([In the shared benchmark](#in-the-shared-benchmark))
+then checks whether it helps read mapping.
+
 Results are in `results/freq_minimizers/`, with k = 15 and w = 5, 8, 10, 12 and 20,
 over whole genomes:
 - `kmer_counts.tsv` gives, for each genome, the fraction of k-mer positions whose k-mer
