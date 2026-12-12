@@ -324,9 +324,46 @@ Across the other values of w (all in `density.tsv`):
 16,384 (`results/bpe/density.tsv`). Those are close to w = 8, 10 and 12, which is why
 those values of w are in the table.
 
-These are whole-genome statistics. Whether fewer repeat seeds actually means more reads
-mapped correctly, and how the seeds behave under mutation, is for the shared test
-harness to measure on simulated reads.
+These are whole-genome statistics. The next section shows how the seeds behave on
+simulated reads.
+
+### In the shared benchmark
+
+`test_harness/benchmark.py` compares all four schemes on simulated 300 bp reads (see
+the main README). It counts k-mers once in each unmutated reference
+(`FreqMinimizer.fit`) and uses those counts for the reference and for every read.
+With k = 15 and w = 10, here are the results from
+`results/benchmark/<genome>/burden.tsv`, next to the random minimizer. *Burden* is the
+share of the genome's bases that were mutated. *Conservation* is the share of the
+reference's seeds in a read's span that the read also selects. *Ceiling* is the share
+of those seeds that contain no mutation.
+
+| Genomes | Burden | Conservation (frequency / random) | Ceiling | Correct (frequency / random) | Wrong (frequency / random) |
+|---|---|---|---|---|---|
+| 10 bacteria (mean) | 0% | 0.984 / 0.984 | 1.000 | 99.11% / 99.10% | 0.00% / 0.00% |
+| 10 bacteria (mean) | 1% | 0.843 / 0.845 | 0.872 | 99.11% / 99.10% | 0.01% / 0.00% |
+| 10 bacteria (mean) | 5% | 0.451 / 0.456 | 0.497 | 99.00% / 99.00% | 0.02% / 0.01% |
+| 10 bacteria (mean) | 10% | 0.201 / 0.205 | 0.237 | 98.57% / 98.57% | 0.09% / 0.07% |
+| chr21 | 0% | 0.982 / 0.984 | 1.000 | 95.37% / 95.32% | 0.00% / 0.00% |
+| chr21 | 1% | 0.835 / 0.847 | 0.874 | 95.37% / 95.32% | 0.00% / 0.05% |
+| chr21 | 5% | 0.425 / 0.454 | 0.496 | 92.93% / 92.98% | 0.94% / 0.68% |
+| chr21 | 10% | 0.180 / 0.204 | 0.236 | 89.29% / 90.02% | 2.91% / 2.03% |
+
+What this shows:
+
+- **Fewer repeat seeds did not improve mapping.** In bacteria, correct and ambiguous
+  reads are within 0.03 percentage points of the random minimizer's at every burden.
+  The reads left ambiguous probably lie in repeats longer than any window, where no
+  ordering finds a unique k-mer. The mapper also already skips seeds with more than
+  1,000 hits in the reference.
+- **Conservation is a little lower, most of all on chr21.** A mutation creates k-mers
+  that aren't in the reference. They get count 1 (`UNSEEN_COUNT`), so in a repeat they
+  outrank the repeated k-mer the reference selected, and the read's pick moves away
+  from it. On chr21 at 10% burden this costs 0.024 against the random minimizer.
+- **chr21 is not density-matched.** The frequency ordering raises density on chr21
+  to 0.219 at w = 10, against a target of 0.182. The benchmark flags chr21 as
+  unmatched at w = 6 to 12, so its chr21 rows are not a fair comparison. In bacteria,
+  every w is within the 10% tolerance.
 
 ## Cost and limits
 

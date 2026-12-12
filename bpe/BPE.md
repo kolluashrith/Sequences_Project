@@ -1,7 +1,7 @@
 # BPE tokenizer
 
-Greedy byte-pair-encoding (BPE) tokenizer for DNA, used as the third sampling scheme
-alongside minimizers and closed syncmers. Pure Python 3, no extra packages.
+Greedy byte-pair-encoding (BPE) tokenizer for DNA, one of the project's four sampling
+schemes alongside minimizers, closed syncmers and frequency-based minimizers. Pure Python 3, no extra packages.
 
 | File | Contents |
 |---|---|
@@ -38,9 +38,58 @@ Other details:
   Encoding visits only the merges whose pairs actually occur, so a 300 bp read takes
   about 0.5 ms.
 
-## Using it from Python
+### Worked example
 
-This is the part the shared test harness uses.
+Training on `AACGAACGAACT` up to 7 tokens (4 bases + 3 merges):
+
+| Step | Most frequent pair | New token | Sequence after the merge |
+|---|---|---|---|
+| start | | | A A C G A A C G A A C T |
+| 1 | A + A (3 times) | `AA` | AA C G AA C G AA C T |
+| 2 | AA + C (3 times) | `AAC` | AAC G AAC G AAC T |
+| 3 | G + AAC (2 times) | `GAAC` | AAC GAAC GAAC T |
+
+Encoding `AACGTAAC` with these merges: `AA` applies twice, then `AAC` twice. `GAAC`
+never applies, because the G is followed by T. The result is `AAC | G | T | AAC`, with
+token starts (selected positions) **1, 4, 5 and 6**. This example is in
+`test_bpe.py`.
+
+### Implementation
+
+A direct implementation would recount every pair in the genome after each merge. That
+is a full pass per merge, too slow for 16,380 merges on a 40 Mb chromosome.
+`BPETokenizer.train` instead keeps:
+
+- **The tokens as a linked list** over sequence positions (`sym`, `prev`, `next`
+  arrays in `_SymbolList`). Merging a pair at position i rewrites `sym[i]` and unlinks
+  the right half, in constant time.
+- **For each pair, the positions where it occurs, and its count.** A merge changes
+  counts only next to the merged positions: the pairs (left neighbour, a) and
+  (b, right neighbour) lose one, and the new pairs with the merged token gain one.
+- **A max-heap of (count, pair).** Entries are not updated in place. A changed count is
+  pushed again, and an entry whose count no longer matches is skipped when popped (a
+  "lazy" heap). Ties pop the pair with the smaller (left id, right id).
+
+Positions in each pair's list are processed left to right, and a position already
+used by an earlier merge in that pass is skipped, so overlapping pairs such as AAA are
+merged left to right: AAAAA becomes AA | AA | A.
+
+**Encoding** works the same way. Instead of counts, the heap holds the *rank* (order
+learned) of each merge whose pair occurs in the sequence. Merges are applied in rank
+order, and only merges whose pair is present are visited. That is why a 300 bp read
+takes under a millisecond, even with 16,380 merges in the vocabulary.
+
+### Tests
+
+`test_bpe.py` (should print `All 2667 checks passed.`) checks:
+
+- the worked example above, overlapping pairs, and N and lowercase handling
+- training and encoding against a slow brute-force version that recounts every pair
+  after each merge and re-encodes from scratch, on 500 random sequences
+- that the tokens always rebuild the input sequence
+- truncation, `sweep`, `seeds`, and saving and loading merges
+
+## Using it from Python
 
 ```python
 from bpe.bpe_tokenizer import BPETokenizer, read_fasta, read_fastq
@@ -230,24 +279,71 @@ What this shows:
 - Minimizers and syncmers need no training, so their density does not depend on which
   genome they are used on. This is a cost specific to BPE.
 
-These results cover density only. Whether robustness to mutations and read-mapping
-accuracy also degrade across species still needs the shared test harness.
+These results cover density only. The shared benchmark (below) measures conservation
+and read mapping with each genome's own tokenizer. Whether those also get worse with
+a tokenizer from another species was not tested.
 
 ## Using BPE with the shared harness
 
-- **Selected positions:** each token's start, 1-based, from `tok.select(seq)`.
-- **Seeds for read mapping:** tokens of at least some minimum length, from
-  `tok.seeds(seq, min_length)`. Very short tokens such as single bases match almost
-  everywhere in the genome.
-- **Matching density:** pick the vocabulary size whose density in
-  `results/bpe/density.tsv` is closest to the minimizer/syncmer density being
-  compared, then use `tok.truncated(vocab_size)`.
-- **Coordinates:** positions are 1-based and relative to the sequence passed in. The read
-  simulator removes leading Ns from each record (chr21 starts with 5,010,000 Ns), so
-  for chr21 run BPE on the same cleaned sequence the harness uses, or add the offset.
+How `test_harness/benchmark.py` uses BPE (class `BPE`):
 
-## Earlier Java version
+- **Training:** it loads `results/bpe/merges/<genome>_16384.tsv` if the file exists, and
+  trains one otherwise. Each genome uses its own tokenizer.
+- **Matching density:** for each w it picks the vocabulary size whose token density on
+  the reference is closest to 2/(w + 1), then uses `tok.truncated(vocab_size)`. The
+  sizes tried are powers of two and every multiple of 64 up to 16,384.
+- **Seeds:** the k-mer (k = 15) that starts at each token start, from `tok.select(seq)`,
+  so BPE seeds have the same length as the other schemes' seeds. `tok.seeds` (whole
+  tokens of a minimum length) is not used by the benchmark.
+- **Coordinates:** positions are 1-based and relative to the sequence passed in. The
+  benchmark converts them to 0-based (`p - 1`). The read simulator removes leading Ns
+  from each record (chr21 starts with 5,010,000 Ns), so the benchmark runs BPE on the
+  same cleaned sequence.
 
-The first version of this tokenizer was written in Java (`BPETokenizer.java`,
-`BPETest.java`). The Python version produces identical merges files and results, and
-reads the same merges file format, so the files in `results/bpe/` did not change.
+## Results: shared benchmark
+
+**Vocabulary chosen for each w**, from `results/benchmark/<genome>/schemes.tsv`:
+
+| w | Target density | Vocabulary sizes chosen | Density reached | Largest gap between token starts |
+|---|---|---|---|---|
+| 4 | 0.400 | 32–64 | 0.368–0.430 | 4–5 bp |
+| 6 | 0.286 | 192–256 | 0.279–0.293 | 6–8 bp |
+| 8 | 0.222 | 768–1,472 | 0.221–0.223 | 8–29 bp |
+| 10 | 0.182 | 3,968–8,640 | 0.182 | 11–126 bp |
+| 12 | 0.154 | 16,384 (*Mycoplasma*: 10,831) | 0.154–0.170 | 28–2,013 bp |
+
+Every genome is within the 10% tolerance at every w except *Salmonella* at w = 12
+(0.170). At w = 4 the vocabulary is too small to fine-tune, so density can only be
+matched to within about 8%. Unlike minimizers and syncmers, BPE has no maximum gap.
+At w = 12 the 16,384-token vocabularies include whole repeated elements as single
+tokens, which leaves gaps of 1,000–2,000 bp in four bacteria.
+
+**Conservation and mapping at w = 10**, from `results/benchmark/<genome>/burden.tsv`.
+*Burden* is the share of the genome's bases that were mutated. *Conservation* is the
+share of the reference's seeds in a read's span that the read also selects. *Ceiling*
+is the share of those seeds that contain no mutation.
+
+| Genomes | Burden | Conservation (BPE / random minimizer) | Ceiling | Correct (BPE / random minimizer) | Wrong (BPE / random minimizer) |
+|---|---|---|---|---|---|
+| 10 bacteria (mean) | 0% | 0.995 / 0.984 | 1.000 | 99.11% / 99.10% | 0.00% / 0.00% |
+| 10 bacteria (mean) | 1% | 0.850 / 0.845 | 0.872 | 99.09% / 99.10% | 0.01% / 0.00% |
+| 10 bacteria (mean) | 5% | 0.450 / 0.456 | 0.497 | 99.00% / 99.00% | 0.02% / 0.01% |
+| 10 bacteria (mean) | 10% | 0.197 / 0.205 | 0.237 | 98.44% / 98.57% | 0.08% / 0.07% |
+| chr21 | 0% | 0.994 / 0.984 | 1.000 | 95.16% / 95.32% | 0.05% / 0.00% |
+| chr21 | 1% | 0.852 / 0.847 | 0.873 | 94.65% / 95.32% | 0.47% / 0.05% |
+| chr21 | 5% | 0.450 / 0.454 | 0.498 | 92.26% / 92.98% | 1.46% / 0.68% |
+| chr21 | 10% | 0.197 / 0.204 | 0.237 | 89.39% / 90.02% | 2.81% / 2.03% |
+
+What this shows:
+
+- **BPE conserves slightly more than minimizers at low burden, and less at high
+  burden.** With few mutations, most tokens are unchanged and start at the same places.
+  As mutations increase, each one re-tokenizes a stretch of neighbouring bases, which
+  moves several token starts at once.
+- **In bacteria, mapping is the same as for the other schemes.** About 99% of reads are
+  correct, and nearly all the rest are ambiguous repeats.
+- **On chr21, BPE makes the most wrong calls at low burden:** 0.47% of reads at 1%
+  burden, against 0.05% for random minimizers and 0.00% for closed syncmers. A likely
+  cause is the long gaps: at w = 10 the largest gap on chr21 is 126 bp, where long
+  tokens cover repeats and leave no seeds inside them. The counts are small, though
+  (about 9 reads of about 1,920), so this is suggestive rather than conclusive.

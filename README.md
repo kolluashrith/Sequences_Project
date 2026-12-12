@@ -16,8 +16,10 @@ README.md
 .gitignore
 minimizers/
     minimizer.py            (w, k)-minimizers, hash ordering
+    minimizers.md           how the algorithm works, and results
 syncmers/
     closed_syncmer.py       closed syncmers, hash ordering
+    syncmers.md             how the algorithm works, and results
 freq_minimizers/            frequency-based minimizers (rarest k-mer first)
     freq_minimizer.py       counting, selection, command line
     test_freq_minimizer.py  checks against brute force and minimizer.py
@@ -164,7 +166,9 @@ python3 minimizers/minimizer.py genomes/bacteria/ecoli.fna 15 10
 ```
 
 Arguments: FASTA file, k, w. Prints `position  k-mer` for each selected k-mer, with
-1-based positions. See [Notes on the minimizer and syncmer code](#notes-on-the-minimizer-and-syncmer-code).
+1-based positions. See [`minimizers/minimizers.md`](minimizers/minimizers.md) for how the
+algorithm works, a worked example, and results, and
+[Notes on the minimizer and syncmer code](#notes-on-the-minimizer-and-syncmer-code).
 
 ### BPE
 
@@ -190,7 +194,8 @@ python3 syncmers/closed_syncmer.py genomes/bacteria/ecoli.fna 15 11
 
 Arguments: FASTA file, k, s (s < k). Prints `position  k-mer` for each selected k-mer, with
 1-based positions. A k-mer is selected if its smallest s-mer is at its first or last
-offset.
+offset. See [`syncmers/syncmers.md`](syncmers/syncmers.md) for how the algorithm works, a
+worked example, and results.
 
 ### Frequency-based minimizers
 
