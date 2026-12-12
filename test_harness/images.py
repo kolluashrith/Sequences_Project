@@ -30,6 +30,9 @@ In the mean panels a point counts as not matched if it is not matched in any gen
 
 Usage, from the repo root (needs matplotlib: python3 -m pip install matplotlib):
   python3 test_harness/plot_benchmark.py
+
+AI Disclosure: Claude was used to convert raw data from .tsv files into graphs. Not all graphs were used in the final report, but we prompted it for all the ones we were interested in just to see what the data showed. The graphs of interest were then selected and reported in the results.
+
 """
 
 import csv
@@ -73,7 +76,7 @@ plt.rcParams.update({
 })
 
 
-# ------------------------------------------------------------------ reading
+# reading
 
 def read_tsv(path):
     with open(path, newline="") as f:
@@ -106,7 +109,7 @@ def mean(xs):
     return sum(xs) / len(xs) if xs else float("nan")
 
 
-# ----------------------------------------------------------------- drawing
+# drawing
 
 def shade_ranges(ax, top_labels=True):
     ax.set_xscale("symlog", linthresh=0.1, linscale=0.5)
@@ -167,7 +170,7 @@ def finish(fig, axes, title, handles, path):
     print(f"  wrote {path.relative_to(ROOT)}")
 
 
-# ------------------------------------------------------- per-genome series
+# per-genome series
 
 def burden_series(genome, metric, w=W):
     """scheme -> (burden %, value, matched) points at window w."""
@@ -253,7 +256,7 @@ def plot_series(ax, series):
     return unmatched
 
 
-# ------------------------------------------------------------------ figures
+#figures
 
 def divergence_figure(genomes, series_fn, ylabel, title, stem, ideal_fn=None, mean_fn=None):
     names = list(genomes)

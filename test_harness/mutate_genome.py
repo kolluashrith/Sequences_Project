@@ -45,6 +45,9 @@ Output, per genome, in --out-dir:
 Usage, from the repo root:
   python3 test_harness/mutate_genome.py genomes/bacteria/ecoli.fna --burden 0.01
   python3 test_harness/mutate_genome.py genomes/bacteria --burden 0.05 --out-dir mutated/0.05
+
+AI Disclosure: Claude was used to aid in program design and syntax. Specifically, it was used to identify ways to introduce mutations while keeping track of the changes. It did the code dealing with the writing of the VCF files (which was simply an intermediate step to get the correct start bp in the read names for the mutated reads). It then checked the program to verify that the code written matches intentions, and suggested edits that were reviewed by us prior to implementation. Due to space restrictions, this file was only tested locally on a separate flash drive.
+
 """
 
 import argparse

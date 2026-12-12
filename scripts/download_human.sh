@@ -13,6 +13,10 @@
 # tokenize in memory, and the project plan uses a single chromosome.
 # Lowercase letters (soft-masked repeats) are read as normal bases; runs of N are
 # skipped by the tokenizer.
+
+# AI Disclosure: Claude helped generate the actual commands and put it in the correct syntax to run in the terminal.
+#               Psuedocode was given to convey intent, and the resulting output was edited by us to match desired requirements.
+
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
