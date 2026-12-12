@@ -193,5 +193,30 @@ chr21. Gaps are close to uniform between 1 and w.
 takes about 2 s and 0.3 GB of memory in single-threaded Python, and selects 843,041
 k-mers.
 
-For how minimizers compare with the other schemes on conservation and read mapping,
-see the final report and `results/benchmark/`.
+### In the shared benchmark
+
+`test_harness/benchmark.py` compares all four schemes on simulated 300 bp reads (see
+the main README). With k = 15 and w = 10, here are the results for random minimizers,
+from `results/benchmark/<genome>/burden.tsv`. *Burden* is the share of the genome's
+bases that were mutated. *Conservation* is the share of the reference's seeds in a
+read's span that the read also selects. *Ceiling* is the share of those seeds that
+contain no mutation, which is the most any scheme can conserve.
+
+| Genomes | Burden | Conservation | Ceiling | Correct | Wrong |
+|---|---|---|---|---|---|
+| 10 bacteria (mean) | 0% | 0.984 | 1.000 | 99.10% | 0.00% |
+| 10 bacteria (mean) | 1% | 0.845 | 0.872 | 99.10% | 0.00% |
+| 10 bacteria (mean) | 5% | 0.456 | 0.497 | 99.00% | 0.01% |
+| 10 bacteria (mean) | 10% | 0.205 | 0.237 | 98.57% | 0.07% |
+| chr21 | 0% | 0.984 | 1.000 | 95.32% | 0.00% |
+| chr21 | 1% | 0.847 | 0.874 | 95.32% | 0.05% |
+| chr21 | 5% | 0.454 | 0.496 | 92.98% | 0.68% |
+| chr21 | 10% | 0.204 | 0.236 | 90.02% | 2.03% |
+
+Almost all reads that are not correct are ambiguous: they lie in repeats, so two
+places tie. Minimizers fall a few points short of the ceiling, even on exact reads.
+A k-mer's selection depends on its window, so a mutation can unselect k-mers it never
+touched. Near the ends of a read, the read's windows also see less sequence than the
+reference's do. Closed syncmers, which don't use windows, reach the ceiling exactly
+(see [`syncmers/syncmers.md`](../syncmers/syncmers.md#in-the-shared-benchmark)). For the
+comparison of all four schemes, see the final report.

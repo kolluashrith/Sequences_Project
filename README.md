@@ -37,10 +37,13 @@ scripts/
         bpe_cross_species.sh    tokenize every genome with every tokenizer
     freq_minimizers/
         fm_stats.sh             test, then compare with random minimizers on every genome
+    write_exact_fastqs.sh   exact simulated reads    -> reads/exact/
+    write_mutated_reads.sh  mutated genomes + reads  -> reads/mutated/<burden>/
 results/
     bpe/                    BPE merges and density tables (small, committed)
     freq_minimizers/        k-mer repetitiveness and density tables (small, committed)
-docs/                       proposal, midterm presentation
+    benchmark/              benchmark tables per genome, and plots/ (committed)
+docs/                       proposal, midterm presentation, project instructions
 genomes/                    genome files (not committed; created by the scripts)
 reads/
     exact/                  Exact-read simulated FASTQ files to evaluate performance accuracy
@@ -48,12 +51,15 @@ reads/
 test_harness/
     fastq_sim.py            Generate a fastq file with randomly sampled reads from a specified reference file
     mutate_genome.py        Synthetically spike in mutations at various mutation burdens and save the mutated file
+    benchmark.py            Run all four schemes on the reads: density, spacing, conservation, mapping, cost
+    images.py               Plot the benchmark tables (needs matplotlib)
 ```
 
 ## Requirements
 
 - Python 3.8 or newer (`python3 --version`). All the code uses only the standard library,
-  so there is nothing to install.
+  except the plotting script `test_harness/images.py`, which needs matplotlib
+  (`python3 -m pip install matplotlib`).
 - `curl` (preinstalled on macOS)
 
 ## Genomes
@@ -232,10 +238,74 @@ a worked example, and the results.
 Generate fastq files locally by running the shell file:
 
 ```bash
-scripts/write_exact_fastqs.sh
+bash scripts/write_exact_fastqs.sh
 ```
 
 For each fastq file, the actual base pairs of match start and end are in the read name (starting with @, first line of each segment). Bases are 1-indexed.
+
+## Reproducing the results in the report
+
+All commands run from the repo root. The tables and plots the report uses are already
+committed under `results/`, so these steps are only needed to regenerate them.
+
+1. **Download the genomes** (see [Genomes](#genomes)):
+
+   ```bash
+   scripts/download_bacteria.sh
+   ```
+
+   ```bash
+   scripts/download_human.sh
+   ```
+
+2. **Simulate the reads.** First the exact reads, then the mutated genomes and their
+   reads at burdens of 0.1, 0.5, 1, 2, 5 and 10%:
+
+   ```bash
+   bash scripts/write_exact_fastqs.sh
+   ```
+
+   ```bash
+   bash scripts/write_mutated_reads.sh
+   ```
+
+3. **(Optional) Retrain BPE.** The trained merges are committed in
+   `results/bpe/merges/`, and the benchmark loads them. To retrain:
+
+   ```bash
+   scripts/bpe/bpe_train.sh
+   ```
+
+4. **Run the benchmark** on every genome. It writes `schemes.tsv`, `gaps.tsv`,
+   `burden.tsv` and `divergence.tsv` to `results/benchmark/<genome>/`:
+
+   ```bash
+   python3 test_harness/benchmark.py genomes/bacteria genomes/human
+   ```
+
+5. **Make the plots** (needs matplotlib), written to `results/benchmark/plots/`:
+
+   ```bash
+   python3 test_harness/images.py
+   ```
+
+6. **Compare repeat seeds of random and frequency-based minimizers** on whole genomes,
+   written to `results/freq_minimizers/`:
+
+   ```bash
+   scripts/freq_minimizers/fm_stats.sh
+   ```
+
+Where each part of the report comes from:
+
+| In the report | File |
+|---|---|
+| Figure 1 (seed conservation) | `results/benchmark/plots/conservation_vs_burden_mean.png` |
+| Figure 2 (mapping accuracy) | `results/benchmark/plots/accuracy_vs_burden.png` |
+| Figure 3 (gaps between seeds) | `results/benchmark/plots/gaps.png` |
+| Density, conservation and mapping numbers | `results/benchmark/<genome>/schemes.tsv`, `burden.tsv`, `divergence.tsv` |
+| Index size and runtime | `results/benchmark/plots/cost.tsv` |
+| Repeat seeds (random vs frequency-based) | `results/freq_minimizers/density.tsv` |
 
 ## What is not committed
 
